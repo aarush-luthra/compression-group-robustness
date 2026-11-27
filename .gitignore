@@ -3,6 +3,7 @@ data/
 checkpoints/
 *.pt
 *.parquet
+*.zip
 
 # smoke-test outputs
 results/smoke.csv
