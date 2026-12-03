@@ -10,10 +10,11 @@ import os
 import pandas as pd
 import torch
 from PIL import Image
-from torch.utils.data import DataLoader, Dataset
+from torch.utils.data import DataLoader, Dataset, Subset
 from torchvision import transforms as T
 
 from .metrics import make_group
+from .splits import get_or_create_val_split
 
 SPLITS = {"train": 0, "val": 1, "test": 2}
 MEAN, STD = [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]
@@ -52,10 +53,19 @@ def group_counts(ds):
     return {g: int((ds.group == g).sum()) for g in range(4)}
 
 
-def get_loaders(root, batch_size=64, num_workers=2, seed=0):
+def get_loaders(root, batch_size=64, num_workers=2, seed=0, val_split_path="results/val_split.json"):
     g = torch.Generator().manual_seed(seed)
-    mk = lambda s, shuffle: DataLoader(
-        Waterbirds(root, s), batch_size=batch_size, shuffle=shuffle,
-        num_workers=num_workers, pin_memory=torch.cuda.is_available(),
+    pin = torch.cuda.is_available()
+    mk = lambda ds, shuffle: DataLoader(
+        ds, batch_size=batch_size, shuffle=shuffle,
+        num_workers=num_workers, pin_memory=pin,
         generator=g if shuffle else None)
-    return {"train": mk("train", True), "val": mk("val", False), "test": mk("test", False)}
+    val_ds = Waterbirds(root, "val")
+    va_idx, vb_idx = get_or_create_val_split(val_ds.group, path=val_split_path)
+    return {
+        "train": mk(Waterbirds(root, "train"), True),
+        "val": mk(val_ds, False),
+        "val_a": mk(Subset(val_ds, va_idx), False),
+        "val_b": mk(Subset(val_ds, vb_idx), False),
+        "test": mk(Waterbirds(root, "test"), False),
+    }

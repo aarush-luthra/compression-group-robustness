@@ -30,3 +30,28 @@ def summarize(preds, labels, groups):
         out[f"g{g}"] = float(a)
     out["wga"] = float(np.nanmin(accs))
     return out
+
+
+def boot_wga(preds, labels, groups, n=1000, seed=0):
+    """Bootstrap 95% confidence interval [low, high] on worst-group accuracy."""
+    preds, labels, groups = map(np.asarray, (preds, labels, groups))
+    rng = np.random.default_rng(seed)
+    m = len(labels)
+    out = []
+    for _ in range(n):
+        idx = rng.integers(0, m, m)
+        out.append(float(np.nanmin(group_accuracies(preds[idx], labels[idx], groups[idx]))))
+    lo, hi = np.percentile(out, [2.5, 97.5])
+    return float(lo), float(hi)
+
+
+def best_bias(logits, labels, groups, low=-4.0, high=4.0, steps=81):
+    """Find scalar logit bias `b` on class 1 maximizing worst-group accuracy."""
+    logits, labels, groups = map(np.asarray, (logits, labels, groups))
+    best_wga, best_b = -1.0, 0.0
+    for b in np.linspace(low, high, steps):
+        preds = (logits[:, 1] + b > logits[:, 0]).astype(int)
+        wga = float(np.nanmin(group_accuracies(preds, labels, groups)))
+        if wga > best_wga:
+            best_wga, best_b = wga, float(b)
+    return best_b
