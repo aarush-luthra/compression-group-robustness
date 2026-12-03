@@ -1,8 +1,8 @@
-"""Phase 2A: Post-Training Quantization (INT8) of ERM ResNet-18 checkpoints.
+"""Phase 2A: INT8 Dynamic Quantization of ERM ResNet-18 checkpoints.
 
-Applies PyTorch static INT8 quantization (fbgemm on Linux/x86, qnnpack on ARM/Mobile).
-Calibration is done on the validation split (no test data touched).
-Evaluation is on val and test via the shared harness.
+Applies PyTorch dynamic INT8 quantization (`torch.quantization.quantize_dynamic`)
+across Linear and Conv2d layers. No calibration pass or retraining required.
+Evaluation is on val and test via the shared harness (CPU only).
 
 Usage:
     python -m src.quantize --data_root /path/to/waterbirds --ckpt_dir checkpoints
@@ -34,33 +34,15 @@ def build_resnet18_fp32(ckpt_path: str, device: str = "cpu"):
     return m
 
 
-def quantize_static(model_fp32, calib_loader, backend: str = "fbgemm"):
-    """Return a calibrated INT8 static-quantized model (CPU only).
-
-    Steps:
-      1. Wrap the FP32 model in QuantWrapper (adds Quant/DeQuant stubs).
-      2. Set qconfig and prepare for calibration.
-      3. Run one pass over the calibration loader to collect activation stats.
-      4. Convert to INT8.
-    """
-    model = copy.deepcopy(model_fp32).cpu().eval()
-
-    # Choose backend: fbgemm for x86, qnnpack for ARM
-    if backend not in torch.backends.quantized.supported_engines:
-        backend = "qnnpack"
-    torch.backends.quantized.engine = backend
-
-    model.qconfig = torch.ao.quantization.get_default_qconfig(backend)
-    model_prepared = torch.ao.quantization.prepare(model, inplace=False)
-
-    # Calibration: one pass over val set (no gradients needed)
-    model_prepared.eval()
-    with torch.no_grad():
-        for x, _, _ in calib_loader:
-            model_prepared(x.cpu())
-
-    model_int8 = torch.ao.quantization.convert(model_prepared, inplace=False)
-    return model_int8
+def quantize_dynamic_int8(model_fp32):
+    """Apply INT8 dynamic quantization (CPU only, no calibration needed)."""
+    model = copy.deepcopy(model_fp32).cpu()
+    model_q = torch.quantization.quantize_dynamic(
+        model,
+        qconfig_spec={nn.Linear, nn.Conv2d},
+        dtype=torch.qint8,
+    )
+    return model_q.eval()
 
 
 # ---------------------------------------------------------------------------
@@ -69,7 +51,7 @@ def quantize_static(model_fp32, calib_loader, backend: str = "fbgemm"):
 
 def main():
     ap = argparse.ArgumentParser(
-        description="Phase 2A: INT8 post-training quantization of ERM checkpoints")
+        description="Phase 2A: INT8 dynamic quantization of ERM checkpoints")
     ap.add_argument("--data_root", required=True,
                     help="Path to Waterbirds dataset root (contains metadata.csv)")
     ap.add_argument("--ckpt_dir", default="checkpoints",
@@ -78,9 +60,6 @@ def main():
     ap.add_argument("--results_csv", default="results/results.csv")
     ap.add_argument("--batch_size", type=int, default=64)
     ap.add_argument("--num_workers", type=int, default=2)
-    ap.add_argument("--backend", default="fbgemm",
-                    choices=["fbgemm", "qnnpack"],
-                    help="Quantization backend: fbgemm (x86) or qnnpack (ARM)")
     a = ap.parse_args()
 
     loaders = get_loaders(a.data_root, a.batch_size, a.num_workers, seed=0)
@@ -93,18 +72,14 @@ def main():
 
         print(f"\n===== Quantizing seed {seed} =====")
         model_fp32 = build_resnet18_fp32(ckpt, device="cpu")
+        model_int8 = quantize_dynamic_int8(model_fp32)
 
-        # Calibrate and convert
-        model_int8 = quantize_static(model_fp32, loaders["val"], backend=a.backend)
-        model_int8.eval()
-
-        # Evaluate on val (for checkpoint selection sanity) and test (final)
         print(f"  Evaluating seed {seed} val ...")
-        evaluate_and_log(model_int8, loaders["val"], "int8_ptq", seed, "val",
+        evaluate_and_log(model_int8, loaders["val"], "int8_dynamic", seed, "val",
                          a.results_csv, device="cpu", lat_device="cpu")
 
         print(f"  Evaluating seed {seed} test ...")
-        row = evaluate_and_log(model_int8, loaders["test"], "int8_ptq", seed, "test",
+        row = evaluate_and_log(model_int8, loaders["test"], "int8_dynamic", seed, "test",
                                a.results_csv, device="cpu", lat_device="cpu")
         print(f"  TEST: overall={row['overall']:.4f}  wga={row['wga']:.4f} "
               f"size={row['size_mb']:.2f}MB  latency={row['latency_ms']:.1f}ms")

@@ -77,7 +77,7 @@ def apply_unstructured_pruning(model: nn.Module, sparsity: float) -> nn.Module:
 def apply_structured_pruning(model: nn.Module, sparsity: float,
                               example_input: torch.Tensor) -> nn.Module:
     """Remove the least-important output channels from Conv2d layers using
-    the torch_pruning library (dependency-graph-aware structured pruning).
+    `torch_pruning.pruner.MagnitudePruner` (L1 norm, one-shot).
 
     Falls back gracefully if torch_pruning is not installed.
     """
@@ -88,33 +88,20 @@ def apply_structured_pruning(model: nn.Module, sparsity: float,
               "Run: pip install torch-pruning")
         return None
 
-    model = copy.deepcopy(model).eval()
-    example_input = example_input.to(next(model.parameters()).device)
+    m = copy.deepcopy(model).cpu().eval()
+    ex = example_input.cpu()
 
-    # Build the dependency graph
-    DG = tp.DependencyGraph().build_dependency(model, example_inputs=example_input)
-
-    # Collect Conv2d layers (skip first layer and BatchNorm – handled by graph)
-    prunable = [m for m in model.modules()
-                if isinstance(m, nn.Conv2d) and m.groups == 1]
-
-    for layer in prunable:
-        # Number of output channels to prune in this layer
-        n_prune = max(1, int(layer.out_channels * sparsity))
-        # L1-norm criterion: prune the n_prune weakest output channels
-        pruning_fn = tp.prune_conv_out_channels
-        # Magnitude scores per output channel
-        weight_norm = layer.weight.data.abs().mean(dim=(1, 2, 3))
-        _, idxs = torch.topk(weight_norm, n_prune, largest=False)
-        idxs = idxs.tolist()
-        try:
-            plan = DG.get_pruning_plan(layer, pruning_fn, idxs)
-            plan.exec()
-        except Exception as e:
-            # Some layers may be non-prunable due to residual connections
-            pass
-
-    return model
+    imp = tp.importance.MagnitudeImportance(p=1)
+    pruner = tp.pruner.MagnitudePruner(
+        m,
+        example_inputs=ex,
+        importance=imp,
+        pruning_ratio=sparsity,
+        ignored_layers=[m.fc],
+        iterative_steps=1,
+    )
+    pruner.step()
+    return m.eval()
 
 
 # ---------------------------------------------------------------------------
@@ -173,19 +160,19 @@ def main():
         # ---- Structured pruning sweep ----
         if a.mode in ("structured", "both"):
             print(f"\n===== Seed {seed} – Structured pruning =====")
+            model_cpu = model_fp32.cpu()
             for sp in a.sparsities:
                 name = f"structured_p{int(sp*100)}"
                 print(f"  sparsity={sp:.0%}  ({name})")
-                pruned = apply_structured_pruning(model_fp32, sparsity=sp,
+                pruned = apply_structured_pruning(model_cpu, sparsity=sp,
                                                   example_input=example_input)
                 if pruned is None:
                     continue
-                pruned.to(dev).eval()
 
                 evaluate_and_log(pruned, loaders["val"], name, seed, "val",
-                                 a.results_csv, device=dev, lat_device="cpu")
+                                 a.results_csv, device="cpu", lat_device="cpu")
                 row = evaluate_and_log(pruned, loaders["test"], name, seed, "test",
-                                       a.results_csv, device=dev, lat_device="cpu")
+                                       a.results_csv, device="cpu", lat_device="cpu")
                 print(f"    TEST overall={row['overall']:.4f}  wga={row['wga']:.4f} "
                       f"size={row['size_mb']:.2f}MB")
 
