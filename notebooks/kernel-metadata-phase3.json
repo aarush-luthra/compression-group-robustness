@@ -1,0 +1,16 @@
+{
+  "id": "KAGGLE_USERNAME/waterbirds-phase-3-robust-compression",
+  "title": "Waterbirds Phase 3 Robust Compression",
+  "code_file": "phase3_kaggle.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": false,
+  "dataset_sources": [
+    "satwiksps/waterbirds-spurious-correlation-benchmark",
+    "aryawadhwa/waterbirds-phase3-bundle"
+  ],
+  "competition_sources": [],
+  "kernel_sources": []
+}

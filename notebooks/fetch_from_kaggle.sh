@@ -1,20 +1,28 @@
 #!/usr/bin/env bash
-# After the Kaggle run finishes: download its outputs, copy the results
-# (CSV + plot) into results/ and the checkpoints into checkpoints/.
-# Then commit results/ to publish them on GitHub.
+# Download Kaggle run outputs (results CSV/plots and checkpoints).
+# Usage: KAGGLE_USERNAME=<user> notebooks/fetch_from_kaggle.sh [phase1|phase3]
 set -euo pipefail
 cd "$(dirname "$0")/.."
-# Kaggle username: $KAGGLE_USERNAME, else ~/.kaggle/kaggle.json (legacy tokens).
-# New KGAT_ tokens live in ~/.kaggle/access_token and don't include the username.
+PHASE="${1:-phase3}"
+case "$PHASE" in
+  phase1) SLUG="waterbirds-phase-1-erm" ;;
+  phase3) SLUG="waterbirds-phase-3-robust-compression" ;;
+  *)
+    echo "Usage: $0 [phase1|phase3]"
+    exit 1
+    ;;
+esac
+KAGGLE_BIN="$(command -v kaggle || python3 -c "import site,os;print(os.path.join(site.USER_BASE,'bin','kaggle'))")"
+[ -x "$KAGGLE_BIN" ] || { echo "kaggle CLI not found"; exit 1; }
 USER_NAME="${KAGGLE_USERNAME:-$(python3 -c "import json,os;print(json.load(open(os.path.expanduser('~/.kaggle/kaggle.json')))['username'])" 2>/dev/null || true)}"
 [ -n "$USER_NAME" ] || { echo "Set KAGGLE_USERNAME=<your kaggle username>"; exit 1; }
-KERNEL="$USER_NAME/waterbirds-phase-1-erm"
-kaggle kernels status "$KERNEL"
+KERNEL="$USER_NAME/$SLUG"
+"$KAGGLE_BIN" kernels status "$KERNEL"
 rm -rf kaggle_output && mkdir -p kaggle_output
-kaggle kernels output "$KERNEL" -p kaggle_output
+"$KAGGLE_BIN" kernels output "$KERNEL" -p kaggle_output
 mkdir -p results checkpoints
-find kaggle_output -path "*results/*" -type f \( -name "*.csv" -o -name "*.png" \) -exec cp {} results/ \;
-find kaggle_output -name "erm_seed*.pt" -exec cp {} checkpoints/ \;
+find kaggle_output -maxdepth 6 -path "*results/*" -type f \( -name "*.csv" -o -name "*.png" -o -name "*.json" \) -exec cp {} results/ \;
+find kaggle_output -maxdepth 6 -path "*checkpoints/*" -type f \( -name "erm_seed*.pt" -o -name "gdro_seed*.pt" \) -exec cp {} checkpoints/ \;
 ls -la results checkpoints
 echo
-echo "To publish results:  git add results && git commit -m 'Phase 1 ERM results' && git push"
+echo "To publish results:  git add results && git commit -m 'Add $PHASE Kaggle results' && git push"
