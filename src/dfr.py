@@ -23,7 +23,7 @@ from sklearn.preprocessing import StandardScaler
 from .data import Waterbirds, get_loaders
 from .evaluate import latency_ms, log_row, model_size_mb, predict_logits
 from .metrics import group_accuracies
-from .prune import apply_unstructured_pruning, build_resnet18_fp32
+from .prune import apply_unstructured_pruning, build_resnet18_fp32, load_structured_ckpt
 
 
 def extract_backbone_features(model, loaders, device):
@@ -81,43 +81,51 @@ def run_dfr_eval(feats, n_sub_seeds=10, swap=True):
     return float(np.mean(sel_wgas)), preds_te, yte, gte
 
 
-def main():
-    ap = argparse.ArgumentParser(description="Step 6: DFR on compressed backbones")
-    ap.add_argument("--data_root", required=True)
-    ap.add_argument("--ckpt_dir", default="checkpoints")
-    ap.add_argument("--method", choices=["erm", "gdro"], default="erm")
-    ap.add_argument("--comp", choices=["none", "unstructured", "int8_random", "int8_balanced"],
-                    default="none")
-    ap.add_argument("--sparsity", type=float, default=0.0)
-    ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
-    ap.add_argument("--n_sub_seeds", type=int, default=10)
-    ap.add_argument("--no_swap", action="store_true")
-    ap.add_argument("--results_csv", default="results/results.csv")
-    ap.add_argument("--batch_size", type=int, default=64)
-    ap.add_argument("--num_workers", type=int, default=2)
-    a = ap.parse_args()
-
-    dev = "cuda" if torch.cuda.is_available() else "cpu"
-    loaders = get_loaders(a.data_root, a.batch_size, a.num_workers, seed=0)
-
-    for seed in a.seeds:
-        ckpt = os.path.join(a.ckpt_dir, f"{a.method}_seed{seed}.pt")
+def _load_backbone_for_comp(ckpt_dir, method, comp, sparsity, seed, structured_name, dev):
+    if comp in ("structured", "structured_int8_random", "structured_int8_balanced"):
+        if not structured_name:
+            raise ValueError(f"--structured_name is required for --comp {comp}")
+        ckpt = os.path.join(ckpt_dir, "structured", f"{structured_name}_seed{seed}.pt")
         if not os.path.exists(ckpt):
-            print(f"[skip] {ckpt} not found")
+            return None, None
+        m = load_structured_ckpt(ckpt, device=dev)
+        return m, structured_name
+    ckpt = os.path.join(ckpt_dir, f"{method}_seed{seed}.pt")
+    if not os.path.exists(ckpt):
+        return None, None
+    return build_resnet18_fp32(ckpt, device=dev), None
+
+
+def run_dfr_cli(data_root, ckpt_dir="checkpoints", method="erm", comp="none",
+                sparsity=0.0, seeds=(0, 1, 2), n_sub_seeds=10, swap=True,
+                results_csv="results/results.csv", batch_size=64, num_workers=2,
+                structured_name=None, n_calib=200,
+                val_split_path="results/val_split.json"):
+    """Run DFR evaluation across seeds for uncompressed, pruned, or INT8 backbones."""
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    loaders = get_loaders(
+        data_root, batch_size, num_workers, seed=0, val_split_path=val_split_path,
+    )
+
+    for seed in seeds:
+        model_fp32, base_label = _load_backbone_for_comp(
+            ckpt_dir, method, comp, sparsity, seed, structured_name, dev,
+        )
+        if model_fp32 is None:
+            print(f"[skip] checkpoint missing for {method} seed {seed}")
             continue
 
-        model_fp32 = build_resnet18_fp32(ckpt, device=dev)
-
-        if a.comp in ("int8_random", "int8_balanced"):
+        if comp in ("int8_random", "int8_balanced", "structured_int8_random", "structured_int8_balanced"):
             from .quantize_ort import extract_ort_backbone_features, sample_calib_images
-            train_ds = Waterbirds(a.data_root, "train")
-            calib_mode = "random" if a.comp == "int8_random" else "balanced"
-            calib_X = sample_calib_images(train_ds, mode=calib_mode, n_total=200, seed=0)
+            train_ds = Waterbirds(data_root, "train")
+            calib_mode = "random" if comp.endswith("random") else "balanced"
+            calib_X = sample_calib_images(train_ds, mode=calib_mode, n_total=n_calib, seed=seed)
             feats, size_mb, lat = extract_ort_backbone_features(model_fp32, loaders, calib_X)
-            name = f"{a.method}_{a.comp}_dfr"
+            name = (f"{base_label}_int8_{calib_mode}_dfr"
+                    if comp.startswith("structured_") else f"{method}_{comp}_dfr")
         else:
-            m = (apply_unstructured_pruning(model_fp32, a.sparsity, method="l1")
-                 if a.comp == "unstructured" else model_fp32)
+            m = (apply_unstructured_pruning(model_fp32, sparsity, method="l1")
+                 if comp == "unstructured" else model_fp32)
             m.to(dev).eval()
             size_mb = model_size_mb(m)
             cpu_m = m if dev == "cpu" else m.cpu()
@@ -125,19 +133,51 @@ def main():
             if dev != "cpu":
                 m.to(dev)
             feats = extract_backbone_features(m, loaders, dev)
-            suffix = f"_p{int(a.sparsity * 100)}" if a.comp == "unstructured" else ""
-            name = f"{a.method}_{a.comp}{suffix}_dfr"
+            if comp == "structured":
+                name = f"{base_label}_dfr"
+            else:
+                suffix = f"_p{int(sparsity * 100)}" if comp == "unstructured" else ""
+                name = f"{method}_{comp}{suffix}_dfr"
 
         sel_wga, preds_te, y_te, g_te = run_dfr_eval(
-            feats, n_sub_seeds=a.n_sub_seeds, swap=not a.no_swap,
+            feats, n_sub_seeds=n_sub_seeds, swap=swap,
         )
         row = log_row(preds_te, y_te, g_te, name=name, seed=seed, split="test",
-                      csv_path=a.results_csv, size_mb=size_mb, latency=lat,
-                      method=a.method, compression=a.comp, sparsity=a.sparsity,
+                      csv_path=results_csv, size_mb=size_mb, latency=lat,
+                      method=method, compression=comp, sparsity=sparsity,
                       recovery="dfr", compute_ci=True)
         print(f"[{name} seed {seed}] val_sel_wga={sel_wga:.4f} "
               f"TEST overall={row['overall']:.4f} wga={row['wga']:.4f} "
               f"CI=[{row['wga_ci_low']:.4f}, {row['wga_ci_high']:.4f}]")
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Step 6: DFR on compressed backbones")
+    ap.add_argument("--data_root", required=True)
+    ap.add_argument("--ckpt_dir", default="checkpoints")
+    ap.add_argument("--method", choices=["erm", "gdro"], default="erm")
+    ap.add_argument("--comp",
+                    choices=["none", "unstructured", "structured",
+                             "int8_random", "int8_balanced",
+                             "structured_int8_random", "structured_int8_balanced"],
+                    default="none")
+    ap.add_argument("--sparsity", type=float, default=0.0)
+    ap.add_argument("--structured_name", default=None)
+    ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
+    ap.add_argument("--n_sub_seeds", type=int, default=10)
+    ap.add_argument("--n_calib", type=int, default=200)
+    ap.add_argument("--no_swap", action="store_true")
+    ap.add_argument("--results_csv", default="results/results.csv")
+    ap.add_argument("--batch_size", type=int, default=64)
+    ap.add_argument("--num_workers", type=int, default=2)
+    a = ap.parse_args()
+
+    run_dfr_cli(
+        data_root=a.data_root, ckpt_dir=a.ckpt_dir, method=a.method, comp=a.comp,
+        sparsity=a.sparsity, seeds=a.seeds, n_sub_seeds=a.n_sub_seeds,
+        swap=not a.no_swap, results_csv=a.results_csv, batch_size=a.batch_size,
+        num_workers=a.num_workers, structured_name=a.structured_name, n_calib=a.n_calib,
+    )
 
 
 if __name__ == "__main__":

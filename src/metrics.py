@@ -48,10 +48,21 @@ def boot_wga(preds, labels, groups, n=1000, seed=0):
 def best_bias(logits, labels, groups, low=-4.0, high=4.0, steps=81):
     """Find scalar logit bias `b` on class 1 maximizing worst-group accuracy."""
     logits, labels, groups = map(np.asarray, (logits, labels, groups))
-    best_wga, best_b = -1.0, 0.0
-    for b in np.linspace(low, high, steps):
+    diffs = logits[:, 0] - logits[:, 1]
+    lo = min(float(low), float(np.min(diffs)) - 0.5)
+    hi = max(float(high), float(np.max(diffs)) + 0.5)
+    n_steps = max(int(steps), min(2001, int(np.ceil((hi - lo) * 20)) + 1))
+
+    best_key = (-1.0, -1.0)
+    best_bs = []
+    for b in np.linspace(lo, hi, n_steps):
         preds = (logits[:, 1] + b > logits[:, 0]).astype(int)
         wga = float(np.nanmin(group_accuracies(preds, labels, groups)))
-        if wga > best_wga:
-            best_wga, best_b = wga, float(b)
-    return best_b
+        overall = float((preds == labels).mean())
+        key = (round(wga, 12), round(overall, 12))
+        if key > best_key:
+            best_key = key
+            best_bs = [float(b)]
+        elif key == best_key:
+            best_bs.append(float(b))
+    return float(np.median(best_bs))

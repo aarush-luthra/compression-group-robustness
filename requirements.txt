@@ -6,5 +6,8 @@ pillow
 scikit-learn
 matplotlib
 torch-pruning   # needed from Phase 2
+onnx
+onnxruntime
+onnxscript
 pytest
 pyarrow>=14   # HF mirror download

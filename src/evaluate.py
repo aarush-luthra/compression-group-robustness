@@ -65,21 +65,30 @@ def model_size_mb(model):
 def latency_ms(model, device="cpu", batch_size=1, warmup=10, iters=50, threads=1):
     """Mean per-batch latency. Use the SAME device/threads for every model.
     INT8 (fbgemm/qnnpack/ORT) only runs on CPU, so CPU is the fair default."""
-    torch.set_num_threads(threads)
-    model.eval()
-    x = torch.randn(batch_size, 3, 224, 224, device=device)
-    for _ in range(warmup):
-        model(x)
-    if device != "cpu":
-        torch.cuda.synchronize()
-    t = []
-    for _ in range(iters):
-        s = time.perf_counter()
-        model(x)
-        if device != "cpu":
+    def _sync():
+        dev_str = str(device)
+        if dev_str.startswith("cuda"):
             torch.cuda.synchronize()
-        t.append((time.perf_counter() - s) * 1e3)
-    return float(np.mean(t))
+        elif dev_str.startswith("mps") and hasattr(torch, "mps"):
+            torch.mps.synchronize()
+
+    prev_threads = torch.get_num_threads()
+    torch.set_num_threads(threads)
+    try:
+        model.eval()
+        x = torch.randn(batch_size, 3, 224, 224, device=device)
+        for _ in range(warmup):
+            model(x)
+        _sync()
+        t = []
+        for _ in range(iters):
+            s = time.perf_counter()
+            model(x)
+            _sync()
+            t.append((time.perf_counter() - s) * 1e3)
+        return float(np.mean(t))
+    finally:
+        torch.set_num_threads(prev_threads)
 
 
 def latency_ms_ort(sess, batch_size=1, warmup=10, iters=50):
@@ -120,8 +129,14 @@ def log_row(preds, labels, groups, name, seed, split, csv_path,
     row["latency_ms"] = float(latency)
 
     os.makedirs(os.path.dirname(csv_path) or ".", exist_ok=True)
-    df = pd.DataFrame([row], columns=CSV_COLUMNS)
-    df.to_csv(csv_path, mode="a", header=not os.path.exists(csv_path), index=False)
+    new_df = pd.DataFrame([row], columns=CSV_COLUMNS)
+    if os.path.exists(csv_path):
+        existing = pd.read_csv(csv_path)
+        df = pd.concat([existing, new_df], ignore_index=True)
+        df = df.drop_duplicates(subset=["model", "seed", "split"], keep="last")
+    else:
+        df = new_df
+    df.reindex(columns=CSV_COLUMNS).to_csv(csv_path, index=False)
     return row
 
 

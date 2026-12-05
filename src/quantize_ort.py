@@ -22,10 +22,11 @@ import onnxruntime as ort
 import torch
 import torch.nn as nn
 from onnxruntime.quantization import CalibrationDataReader, QuantType, quantize_static
+from onnxruntime.quantization.shape_inference import quant_pre_process
 
 from .data import Waterbirds, get_loaders
 from .evaluate import latency_ms_ort, log_row, predict_ort, predict_ort_logits
-from .prune import build_resnet18_fp32
+from .prune import build_resnet18_fp32, load_structured_ckpt
 
 
 class Reader(CalibrationDataReader):
@@ -58,30 +59,34 @@ def export_and_quantize_ort(model_fp32, calib_X, out_int8_path, out_fp32_path=No
     """Export PyTorch FP32 model to ONNX and run static per-channel INT8 quantization."""
     os.makedirs(os.path.dirname(out_int8_path) or ".", exist_ok=True)
     fp32_path = out_fp32_path or (out_int8_path + ".fp32.onnx")
+    prep_path = out_int8_path + ".prep.onnx"
     dummy = torch.randn(1, 3, 224, 224)
     m = copy.deepcopy(model_fp32).cpu().eval()
+    dyn_axes = {"x": {0: "batch"}, "logits": {0: "batch"}}
     try:
         torch.onnx.export(
             m, dummy, fp32_path,
             input_names=["x"], output_names=["logits"],
-            opset_version=17, dynamo=False,
+            dynamic_axes=dyn_axes, opset_version=17, dynamo=False,
         )
     except TypeError:
         torch.onnx.export(
             m, dummy, fp32_path,
             input_names=["x"], output_names=["logits"],
-            opset_version=17,
+            dynamic_axes=dyn_axes, opset_version=17,
         )
+    quant_pre_process(fp32_path, prep_path)
     quantize_static(
-        fp32_path,
+        prep_path,
         out_int8_path,
         Reader(calib_X),
         weight_type=QuantType.QInt8,
         activation_type=QuantType.QUInt8,
         per_channel=True,
     )
-    if out_fp32_path is None and os.path.exists(fp32_path):
-        os.remove(fp32_path)
+    for tmp_path in ([fp32_path] if out_fp32_path is None else []) + [prep_path]:
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
     return out_int8_path
 
 
@@ -108,6 +113,62 @@ def extract_ort_backbone_features(model_fp32, loaders, calib_X):
     return feats, size_mb, lat
 
 
+def run_quantize_ort(data_root, ckpt_dir="checkpoints", method="erm",
+                     seeds=(0, 1, 2), calib_modes=("random", "balanced"),
+                     out_dir="checkpoints/ort", results_csv="results/results.csv",
+                     batch_size=64, num_workers=2, structured_name=None,
+                     sparsity=0.0, recovery="none", n_calib=200,
+                     val_split_path="results/val_split.json"):
+    """Run static ORT INT8 quantization across seeds and calibration modes."""
+    loaders = get_loaders(
+        data_root, batch_size, num_workers, seed=0, val_split_path=val_split_path,
+    )
+    train_ds = Waterbirds(data_root, "train")
+
+    for calib in calib_modes:
+        for seed in seeds:
+            if structured_name:
+                ckpt = os.path.join(ckpt_dir, "structured", f"{structured_name}_seed{seed}.pt")
+                if not os.path.exists(ckpt):
+                    print(f"[skip] {ckpt} not found")
+                    continue
+                model_fp32 = load_structured_ckpt(ckpt, device="cpu")
+                name = f"{structured_name}_int8_{calib}"
+                comp = f"structured_int8_{calib}"
+                rec = recovery
+            else:
+                ckpt = os.path.join(ckpt_dir, f"{method}_seed{seed}.pt")
+                if not os.path.exists(ckpt):
+                    print(f"[skip] {ckpt} not found")
+                    continue
+                model_fp32 = build_resnet18_fp32(ckpt, device="cpu")
+                name = f"{method}_int8_{calib}"
+                comp = f"int8_{calib}"
+                rec = "none"
+
+            calib_X = sample_calib_images(train_ds, mode=calib, n_total=n_calib, seed=seed)
+            onnx_path = os.path.join(out_dir, f"{name}_seed{seed}.onnx")
+            export_and_quantize_ort(model_fp32, calib_X, onnx_path)
+
+            size_mb = os.path.getsize(onnx_path) / 1e6
+            sess = make_ort_session(onnx_path, threads=1)
+            lat = latency_ms_ort(sess, batch_size=1)
+
+            preds_va, y_va, g_va = predict_ort(sess, loaders["val_a"])
+            log_row(preds_va, y_va, g_va, name=name, seed=seed, split="val_a",
+                    csv_path=results_csv, size_mb=size_mb, latency=lat,
+                    method=method, compression=comp, sparsity=sparsity,
+                    recovery=rec, compute_ci=False)
+
+            preds_te, y_te, g_te = predict_ort(sess, loaders["test"])
+            row = log_row(preds_te, y_te, g_te, name=name, seed=seed, split="test",
+                          csv_path=results_csv, size_mb=size_mb, latency=lat,
+                          method=method, compression=comp, sparsity=sparsity,
+                          recovery=rec, compute_ci=True)
+            print(f"[{name} seed {seed}] TEST overall={row['overall']:.4f} "
+                  f"wga={row['wga']:.4f} size={size_mb:.2f}MB lat={lat:.1f}ms")
+
+
 def main():
     ap = argparse.ArgumentParser(description="Step 5: ONNX Runtime INT8 quantization")
     ap.add_argument("--data_root", required=True)
@@ -120,41 +181,20 @@ def main():
     ap.add_argument("--results_csv", default="results/results.csv")
     ap.add_argument("--batch_size", type=int, default=64)
     ap.add_argument("--num_workers", type=int, default=2)
+    ap.add_argument("--structured_name", default=None,
+                    help="Optional structured checkpoint base name (under ckpt_dir/structured/)")
+    ap.add_argument("--sparsity", type=float, default=0.0)
+    ap.add_argument("--recovery", default="none")
+    ap.add_argument("--n_calib", type=int, default=200)
     a = ap.parse_args()
 
-    loaders = get_loaders(a.data_root, a.batch_size, a.num_workers, seed=0)
-    train_ds = Waterbirds(a.data_root, "train")
-
-    for calib in a.calib_modes:
-        calib_X = sample_calib_images(train_ds, mode=calib, n_total=200, seed=0)
-        for seed in a.seeds:
-            ckpt = os.path.join(a.ckpt_dir, f"{a.method}_seed{seed}.pt")
-            if not os.path.exists(ckpt):
-                print(f"[skip] {ckpt} not found")
-                continue
-
-            model_fp32 = build_resnet18_fp32(ckpt, device="cpu")
-            onnx_path = os.path.join(a.out_dir, f"{a.method}_seed{seed}_int8_{calib}.onnx")
-            export_and_quantize_ort(model_fp32, calib_X, onnx_path)
-
-            size_mb = os.path.getsize(onnx_path) / 1e6
-            sess = make_ort_session(onnx_path, threads=1)
-            lat = latency_ms_ort(sess, batch_size=1)
-            name = f"{a.method}_int8_{calib}"
-
-            preds_va, y_va, g_va = predict_ort(sess, loaders["val_a"])
-            log_row(preds_va, y_va, g_va, name=name, seed=seed, split="val_a",
-                    csv_path=a.results_csv, size_mb=size_mb, latency=lat,
-                    method=a.method, compression=f"int8_{calib}", sparsity=0.0,
-                    recovery="none", compute_ci=False)
-
-            preds_te, y_te, g_te = predict_ort(sess, loaders["test"])
-            row = log_row(preds_te, y_te, g_te, name=name, seed=seed, split="test",
-                          csv_path=a.results_csv, size_mb=size_mb, latency=lat,
-                          method=a.method, compression=f"int8_{calib}", sparsity=0.0,
-                          recovery="none", compute_ci=True)
-            print(f"[{name} seed {seed}] TEST overall={row['overall']:.4f} "
-                  f"wga={row['wga']:.4f} size={size_mb:.2f}MB lat={lat:.1f}ms")
+    run_quantize_ort(
+        data_root=a.data_root, ckpt_dir=a.ckpt_dir, method=a.method,
+        seeds=a.seeds, calib_modes=a.calib_modes, out_dir=a.out_dir,
+        results_csv=a.results_csv, batch_size=a.batch_size,
+        num_workers=a.num_workers, structured_name=a.structured_name,
+        sparsity=a.sparsity, recovery=a.recovery, n_calib=a.n_calib,
+    )
 
 
 if __name__ == "__main__":

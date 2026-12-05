@@ -21,6 +21,7 @@ import os
 import numpy as np
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 import torch.nn.utils.prune as torch_prune
 import torchvision
 
@@ -53,11 +54,108 @@ def apply_unstructured_pruning(model: nn.Module, sparsity: float,
     return model
 
 
+def save_structured_ckpt(model: nn.Module, path: str):
+    """Persist a structured-pruned model (architecture + weights) to disk."""
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    torch.save(copy.deepcopy(model).cpu().eval(), path)
+
+
+def load_structured_ckpt(path: str, device: str = "cpu") -> nn.Module:
+    """Load a structured-pruned model saved by `save_structured_ckpt`."""
+    m = torch.load(path, map_location=device, weights_only=False)
+    return m.to(device).eval()
+
+
+def compute_group_taylor_grads(model: nn.Module, train_ds, device: str = "cpu",
+                               max_per_group: int = 64, seed: int = 0):
+    """Compute per-group first-order CE loss gradients on a balanced subset of `train_ds`."""
+    m = copy.deepcopy(model).to(device).eval()
+    for p in m.parameters():
+        p.requires_grad_(True)
+
+    rng = np.random.default_rng(seed)
+    groups = np.asarray(train_ds.group)
+    counts = np.bincount(groups, minlength=4).astype(np.float64)
+    grads_by_group = {}
+
+    for k in range(4):
+        g_idx = np.where(groups == k)[0]
+        if len(g_idx) == 0:
+            continue
+        if len(g_idx) > max_per_group:
+            g_idx = rng.choice(g_idx, size=max_per_group, replace=False)
+
+        m.zero_grad(set_to_none=True)
+        n_k = len(g_idx)
+        for start in range(0, n_k, 32):
+            batch_idx = g_idx[start:start + 32]
+            items = [train_ds[int(i)] for i in batch_idx]
+            x = torch.stack([it[0] for it in items], dim=0).to(device)
+            y = torch.tensor([it[1] for it in items], dtype=torch.long, device=device)
+            loss = F.cross_entropy(m(x), y, reduction="sum") / n_k
+            loss.backward()
+
+        grads_by_group[k] = {
+            name: p.grad.detach().cpu().clone()
+            for name, p in m.named_parameters()
+            if p.grad is not None
+        }
+    return grads_by_group, counts
+
+
+class GroupAwareTaylorImportance:
+    """Group-aware first-order Taylor channel importance (`taylor_erm|taylor_bal|taylor_minimax`)."""
+
+    def __init__(self, model: nn.Module, grads_by_group: dict,
+                 mode: str = "taylor_bal", group_counts=None):
+        import torch_pruning as tp
+
+        if mode not in ("taylor_erm", "taylor_bal", "taylor_minimax"):
+            raise ValueError(f"Unknown Taylor importance mode: {mode}")
+        self.named_params = list(model.named_parameters())
+        self.grads_by_group = grads_by_group
+        self.mode = mode
+        self.group_counts = group_counts
+        self._base = tp.importance.GroupTaylorImportance(normalizer=None)
+
+    @torch.no_grad()
+    def __call__(self, group):
+        active_keys = sorted(self.grads_by_group.keys())
+        per_group_scores = []
+        active_counts = []
+
+        for k in active_keys:
+            g_map = self.grads_by_group[k]
+            for name, p in self.named_params:
+                p.grad = g_map.get(name)
+            s = self._base(group)
+            if s is None:
+                return None
+            mean = s.mean()
+            if mean > 0:
+                s = s / mean
+            per_group_scores.append(s)
+            active_counts.append(self.group_counts[k] if self.group_counts is not None else 1.0)
+
+        for _, p in self.named_params:
+            p.grad = None
+
+        stacked = torch.stack(per_group_scores, dim=0)
+        if self.mode == "taylor_bal":
+            return stacked.mean(dim=0)
+        if self.mode == "taylor_minimax":
+            return stacked.max(dim=0).values
+        weights = torch.tensor(active_counts, dtype=stacked.dtype, device=stacked.device)
+        weights = weights / weights.sum()
+        return (stacked * weights[:, None]).sum(dim=0)
+
+
 def apply_structured_pruning(model: nn.Module, sparsity: float,
-                             example_input: torch.Tensor) -> nn.Module:
-    """Remove the least-important output channels from Conv2d layers using
-    `torch_pruning.pruner.MagnitudePruner` (L1 norm, one-shot).
-    """
+                             example_input: torch.Tensor,
+                             criterion: str = "l1",
+                             train_ds=None, device: str = "cpu",
+                             max_per_group: int = 64, seed: int = 0) -> nn.Module:
+    """Remove the least-important output channels using L1 or group-aware Taylor importance."""
     try:
         import torch_pruning as tp
     except ImportError:
@@ -67,7 +165,16 @@ def apply_structured_pruning(model: nn.Module, sparsity: float,
     m = copy.deepcopy(model).cpu().eval()
     ex = example_input.cpu()
 
-    imp = tp.importance.MagnitudeImportance(p=1)
+    if criterion == "l1":
+        imp = tp.importance.MagnitudeImportance(p=1)
+    else:
+        if train_ds is None:
+            raise ValueError(f"train_ds is required for criterion={criterion}")
+        grads_by_group, counts = compute_group_taylor_grads(
+            model, train_ds, device=device, max_per_group=max_per_group, seed=seed,
+        )
+        imp = GroupAwareTaylorImportance(m, grads_by_group, mode=criterion, group_counts=counts)
+
     pruner = tp.pruner.MagnitudePruner(
         m,
         example_inputs=ex,
@@ -77,10 +184,11 @@ def apply_structured_pruning(model: nn.Module, sparsity: float,
         iterative_steps=1,
     )
     pruner.step()
+    m.zero_grad(set_to_none=True)
     n_params = sum(p.numel() for p in m.parameters())
     with torch.no_grad():
         out_shape = tuple(m(ex).shape)
-    print(f"    [sanity] params={n_params:,}  out_shape={out_shape}")
+    print(f"    [sanity] ({criterion}) params={n_params:,}  out_shape={out_shape}")
     return m.eval()
 
 
@@ -162,6 +270,8 @@ def main():
     ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
     ap.add_argument("--sparsities", type=float, nargs="+", default=None)
     ap.add_argument("--mode", choices=["unstructured", "structured", "both"], default="both")
+    ap.add_argument("--criteria", nargs="+", default=["l1"],
+                    choices=["l1", "taylor_erm", "taylor_bal", "taylor_minimax"])
     ap.add_argument("--recovery", nargs="+",
                     default=["none", "bn", "ft_ce", "ft_gb", "ft_gdro"],
                     choices=["none", "bn", "ft_ce", "ft_gb", "ft_gdro"])
@@ -197,22 +307,30 @@ def main():
             sps = a.sparsities or STRUCT_SPARSITIES
             print(f"\n===== {a.method} seed {seed} – Structured pruning =====")
             model_cpu = model_fp32.cpu()
-            for sp in sps:
-                base = apply_structured_pruning(model_cpu, sp, example_input)
-                if base is None:
-                    continue
-                for rec in a.recovery:
-                    name = f"{a.method}_structured_p{int(sp * 100)}_{rec}"
-                    print(f"  sparsity={sp:.0%}  recovery={rec}  ({name})")
-                    if rec == "none":
-                        m = base.to(dev)
-                    elif rec == "bn":
-                        m = bn_recal(copy.deepcopy(base), loaders["train"], dev)
-                    else:
-                        m = finetune_pruned(base, a.data_root, loaders, rec, dev,
-                                            epochs=a.ft_epochs, lr=a.ft_lr, seed=seed)
-                    _log_val_and_test(m, loaders, name, a.method,
-                                      "structured", sp, rec, seed, a.results_csv, dev)
+            for crit in a.criteria:
+                comp = "structured" if crit == "l1" else f"structured_{crit}"
+                infix = "" if crit == "l1" else f"_{crit}"
+                for sp in sps:
+                    base = apply_structured_pruning(
+                        model_cpu, sp, example_input, criterion=crit,
+                        train_ds=loaders["train"].dataset, device=dev, seed=seed,
+                    )
+                    if base is None:
+                        continue
+                    for rec in a.recovery:
+                        name = f"{a.method}_structured{infix}_p{int(sp * 100)}_{rec}"
+                        print(f"  criterion={crit}  sparsity={sp:.0%}  recovery={rec}  ({name})")
+                        if rec == "none":
+                            m = copy.deepcopy(base).to(dev)
+                        elif rec == "bn":
+                            m = bn_recal(copy.deepcopy(base), loaders["train"], dev)
+                        else:
+                            m = finetune_pruned(base, a.data_root, loaders, rec, dev,
+                                                epochs=a.ft_epochs, lr=a.ft_lr, seed=seed)
+                        ckpt_out = os.path.join(a.ckpt_dir, "structured", f"{name}_seed{seed}.pt")
+                        save_structured_ckpt(m, ckpt_out)
+                        _log_val_and_test(m, loaders, name, a.method,
+                                          comp, sp, rec, seed, a.results_csv, dev)
 
 
 if __name__ == "__main__":

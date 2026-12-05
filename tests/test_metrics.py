@@ -43,3 +43,26 @@ def test_best_bias_recovers_shifted_boundary():
     b = best_bias(logits, labels, groups)
     preds = (logits[:, 1] + b > logits[:, 0]).astype(int)
     assert summarize(preds, labels, groups)["wga"] == 1.0
+
+
+def test_best_bias_handles_large_logit_shift():
+    groups = np.array([0] * 10 + [1] * 10 + [2] * 10 + [3] * 10)
+    labels = np.array([0] * 20 + [1] * 20)
+    # Class 0 has diff = +10.0; class 1 has diff = +5.0 -> valid b lies in (5.0, 10.0)
+    logits = np.zeros((40, 2))
+    logits[:20, 0] = 10.0
+    logits[20:, 1] = -5.0
+    b = best_bias(logits, labels, groups)
+    preds = (logits[:, 1] + b > logits[:, 0]).astype(int)
+    assert summarize(preds, labels, groups)["wga"] == 1.0
+
+
+def test_best_bias_centers_on_tie_and_breaks_ties_by_overall():
+    groups = np.array([0] * 10 + [1] * 10 + [2] * 10 + [3] * 10)
+    labels = np.array([0] * 20 + [1] * 20)
+    # Class 0 diff = +3.0; class 1 diff = +1.0 -> all b in (1.0, 3.0) tie at wga=1.0, center is 2.0
+    logits = np.zeros((40, 2))
+    logits[:20, 0] = 3.0
+    logits[20:, 1] = -1.0
+    b = best_bias(logits, labels, groups)
+    assert 1.8 <= b <= 2.2
