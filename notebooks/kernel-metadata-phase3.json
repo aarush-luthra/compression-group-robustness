@@ -6,9 +6,10 @@
   "kernel_type": "notebook",
   "is_private": true,
   "enable_gpu": true,
-  "enable_internet": true,
+  "enable_internet": false,
   "dataset_sources": [
-    "satwiksps/waterbirds-spurious-correlation-benchmark"
+    "satwiksps/waterbirds-spurious-correlation-benchmark",
+    "aryawadhwa/waterbirds-phase3-bundle"
   ],
   "competition_sources": [],
   "kernel_sources": []
