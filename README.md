@@ -13,7 +13,32 @@ notebooks/push_to_kaggle.sh      # upload + start a private GPU run (needs ~/.ka
 notebooks/fetch_from_kaggle.sh   # when finished: copy results/ and checkpoints/ back
 ```
 `results/` (CSVs, plots) is committed to the repo. Checkpoints (~45 MB each) are
-not; attach them to a GitHub Release if you want to share them.
+normally kept out of Git. The Phase 3 handoff includes three Group-DRO
+checkpoints on the experiment branch.
+
+## Phase 3 handoff
+
+Use the `phase3-robust-compression` branch. The notebook is
+`notebooks/phase3_kaggle.ipynb`. The exported metrics, frozen validation
+split, and size and latency scatter plot are in `results/phase3/`.
+The CSV also includes earlier runs. The four plots named `erm_group_acc.png`
+and `phase2_*.png` came from earlier phases.
+
+The three `checkpoints/gdro_seed*.pt` files are the Group-DRO starting points.
+With the Waterbirds data available at `data/waterbirds`, these commands
+reproduce the FP32 and randomly calibrated INT8 DFR evaluations using the
+saved validation split. Run them from the repository root.
+
+```bash
+python -m src.dfr --data_root data/waterbirds --method gdro --comp none --val_split_path results/phase3/val_split.json --results_csv results/phase3_recheck.csv
+python -m src.dfr --data_root data/waterbirds --method gdro --comp int8_random --val_split_path results/phase3/val_split.json --results_csv results/phase3_recheck.csv
+```
+
+The original three-seed mean test worst-group accuracy was 87.38% for FP32
+and 86.99% for INT8. The logged size and latency omit the DFR ensemble.
+For an end-to-end comparison, package the feature extractor and fitted
+heads, confirm they reproduce the test scores, and measure both predictors
+on the same CPU runtime with one thread and batch size one.
 
 ## Data
 ```
