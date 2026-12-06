@@ -1,7 +1,9 @@
 """Phase 2B & Steps 3-4: Unstructured + Structured Pruning & Recovery.
 
 Supports both ERM and Group-DRO backbones (`--method erm|gdro`):
-  1. Unstructured pruning (magnitude `l1` or `random` control) at p20..p80.
+  1. Unstructured pruning (magnitude `l1` or `random` control) at p20..p80,
+     optionally with the same recovery options as structured pruning
+     (`--unstructured_recovery`; masks stay fixed while fine-tuning).
   2. Structured channel pruning (`torch_pruning.pruner.MagnitudePruner`) at
      p20/p40/p60 with recovery options:
        - `none`:    one-shot (no recovery)
@@ -13,6 +15,7 @@ Supports both ERM and Group-DRO backbones (`--method erm|gdro`):
 Usage:
     python -m src.prune --data_root /path/to/waterbirds --method gdro --mode unstructured
     python -m src.prune --data_root /path/to/waterbirds --method erm --mode structured --recovery bn ft_ce ft_gb ft_gdro
+    python -m src.prune --data_root /path/to/waterbirds --method erm --mode unstructured --unstructured_recovery none bn ft_ce ft_gb ft_gdro --cache
 """
 import argparse
 import copy
@@ -40,17 +43,49 @@ def build_resnet18_fp32(ckpt_path: str, device: str = "cpu"):
     return m
 
 
+def get_device():
+    if torch.cuda.is_available():
+        return "cuda"
+    if torch.backends.mps.is_available():
+        return "mps"
+    return "cpu"
+
+
 def apply_unstructured_pruning(model: nn.Module, sparsity: float,
-                               method: str = "l1") -> nn.Module:
-    """Remove weights globally across all Conv2d + Linear layers."""
+                               method: str = "l1", keep_masks: bool = False) -> nn.Module:
+    """Remove weights globally across all Conv2d + Linear layers.
+
+    keep_masks=True leaves torch.nn.utils.prune hooks attached so the model can be
+    fine-tuned with pruned weights held at zero; call `make_permanent` afterwards."""
     model = copy.deepcopy(model)
     params = [(m, "weight") for m in model.modules()
               if isinstance(m, (nn.Conv2d, nn.Linear))]
     pruner = (torch_prune.L1Unstructured if method == "l1"
               else torch_prune.RandomUnstructured)
     torch_prune.global_unstructured(params, pruning_method=pruner, amount=sparsity)
+    if keep_masks:
+        return refresh_masked_weights(model)
     for m, name in params:
         torch_prune.remove(m, name)
+    return model
+
+
+def refresh_masked_weights(model: nn.Module) -> nn.Module:
+    """Make a masked model deep-copyable. A pruned module's `weight` is computed
+    (weight_orig * weight_mask) and deepcopy refuses non-leaf tensors; replace it
+    with a detached copy (the pruning hook recomputes it on every forward)."""
+    with torch.no_grad():
+        for m in model.modules():
+            if hasattr(m, "weight_mask"):
+                m.weight = (m.weight_orig * m.weight_mask).detach()
+    return model
+
+
+def make_permanent(model: nn.Module) -> nn.Module:
+    """Bake pruning masks into the weights and drop the hooks (no-op if none)."""
+    for m in model.modules():
+        if hasattr(m, "weight_mask"):
+            torch_prune.remove(m, "weight")
     return model
 
 
@@ -211,7 +246,7 @@ def finetune_pruned(model: nn.Module, data_root: str, loaders: dict,
                     lr: float = 1e-4, eta: float = 0.01, C: float = 1.0,
                     seed: int = 0):
     """Fine-tune a structured-pruned model for `epochs` selecting by val_a WGA."""
-    model = copy.deepcopy(model).to(device)
+    model = copy.deepcopy(refresh_masked_weights(model)).to(device)
     opt = torch.optim.SGD(model.parameters(), lr=lr, momentum=0.9, weight_decay=1e-4)
     loss_fn = nn.CrossEntropyLoss()
 
@@ -219,6 +254,7 @@ def finetune_pruned(model: nn.Module, data_root: str, loaders: dict,
         train_loader, counts = build_balanced_train_loader(
             data_root, batch_size=loaders["train"].batch_size,
             num_workers=loaders["train"].num_workers, seed=seed,
+            train_ds=loaders["train"].dataset,
         )
         q = torch.ones(4, device=device) / 4.0
     else:
@@ -249,6 +285,24 @@ SPARSITIES = [0.2, 0.4, 0.6, 0.8]
 STRUCT_SPARSITIES = [0.2, 0.4, 0.6]
 
 
+def recover(base, rec, loaders, data_root, dev, epochs, lr, seed):
+    """Apply one recovery option to a pruned model (base is left untouched)."""
+    if rec == "none":
+        return copy.deepcopy(refresh_masked_weights(base)).to(dev).eval()
+    if rec == "bn":
+        return bn_recal(copy.deepcopy(refresh_masked_weights(base)), loaders["train"], dev)
+    return finetune_pruned(base, data_root, loaders, rec, dev, epochs=epochs, lr=lr, seed=seed)
+
+
+def already_logged(csv_path):
+    """(model, seed) pairs that already have a test row, for `--resume`."""
+    if not os.path.exists(csv_path):
+        return set()
+    import pandas as pd
+    df = pd.read_csv(csv_path, usecols=["model", "seed", "split"])
+    return set(map(tuple, df[df.split == "test"][["model", "seed"]].values.tolist()))
+
+
 def _log_val_and_test(model, loaders, name, method, comp, sp, rec, seed, csv_path, dev):
     preds_va, _, _ = predict(model, loaders["val_a"], dev)
     hist = np.bincount(preds_va, minlength=2).tolist()
@@ -275,16 +329,26 @@ def main():
     ap.add_argument("--recovery", nargs="+",
                     default=["none", "bn", "ft_ce", "ft_gb", "ft_gdro"],
                     choices=["none", "bn", "ft_ce", "ft_gb", "ft_gdro"])
+    ap.add_argument("--unstructured_recovery", nargs="+", default=["none"],
+                    choices=["none", "bn", "ft_ce", "ft_gb", "ft_gdro"],
+                    help="recovery after unstructured pruning; `none` keeps the original names")
     ap.add_argument("--ft_epochs", type=int, default=5)
     ap.add_argument("--ft_lr", type=float, default=1e-4)
     ap.add_argument("--results_csv", default="results/results.csv")
     ap.add_argument("--batch_size", type=int, default=64)
     ap.add_argument("--num_workers", type=int, default=2)
+    ap.add_argument("--val_split_path", default="results/val_split.json")
+    ap.add_argument("--cache", action="store_true", help="hold decoded images in RAM (~1.8 GB)")
+    ap.add_argument("--resume", action="store_true",
+                    help="skip (model, seed) pairs that already have a test row in results_csv")
     a = ap.parse_args()
 
-    dev = "cuda" if torch.cuda.is_available() else "cpu"
-    loaders = get_loaders(a.data_root, a.batch_size, a.num_workers, seed=0)
+    dev = get_device()
+    print("device:", dev)
+    loaders = get_loaders(a.data_root, a.batch_size, a.num_workers, seed=0,
+                          val_split_path=a.val_split_path, cache=a.cache)
     example_input = torch.randn(1, 3, 224, 224)
+    done = already_logged(a.results_csv) if a.resume else set()
 
     for seed in a.seeds:
         ckpt = os.path.join(a.ckpt_dir, f"{a.method}_seed{seed}.pt")
@@ -298,10 +362,19 @@ def main():
             sps = a.sparsities or SPARSITIES
             print(f"\n===== {a.method} seed {seed} – Unstructured pruning =====")
             for sp in sps:
-                name = f"{a.method}_unstructured_p{int(sp * 100)}"
-                pruned = apply_unstructured_pruning(model_fp32, sp, method="l1").to(dev).eval()
-                _log_val_and_test(pruned, loaders, name, a.method,
-                                  "unstructured", sp, "none", seed, a.results_csv, dev)
+                names = {rec: f"{a.method}_unstructured_p{int(sp * 100)}"
+                         + ("" if rec == "none" else f"_{rec}") for rec in a.unstructured_recovery}
+                todo = [r for r in a.unstructured_recovery if (names[r], seed) not in done]
+                if not todo:
+                    print(f"  [resume] sparsity={sp:.0%} done")
+                    continue
+                base = apply_unstructured_pruning(model_fp32, sp, method="l1", keep_masks=True)
+                for rec in todo:
+                    name = names[rec]
+                    print(f"  sparsity={sp:.0%}  recovery={rec}  ({name})")
+                    m = recover(base, rec, loaders, a.data_root, dev, a.ft_epochs, a.ft_lr, seed)
+                    _log_val_and_test(make_permanent(m), loaders, name, a.method,
+                                      "unstructured", sp, rec, seed, a.results_csv, dev)
 
         if a.mode in ("structured", "both"):
             sps = a.sparsities or STRUCT_SPARSITIES
@@ -311,22 +384,22 @@ def main():
                 comp = "structured" if crit == "l1" else f"structured_{crit}"
                 infix = "" if crit == "l1" else f"_{crit}"
                 for sp in sps:
+                    todo = [r for r in a.recovery
+                            if (f"{a.method}_structured{infix}_p{int(sp * 100)}_{r}", seed) not in done]
+                    if not todo:
+                        print(f"  [resume] {crit} sparsity={sp:.0%} done")
+                        continue
                     base = apply_structured_pruning(
                         model_cpu, sp, example_input, criterion=crit,
                         train_ds=loaders["train"].dataset, device=dev, seed=seed,
                     )
                     if base is None:
                         continue
-                    for rec in a.recovery:
+                    for rec in todo:
                         name = f"{a.method}_structured{infix}_p{int(sp * 100)}_{rec}"
                         print(f"  criterion={crit}  sparsity={sp:.0%}  recovery={rec}  ({name})")
-                        if rec == "none":
-                            m = copy.deepcopy(base).to(dev)
-                        elif rec == "bn":
-                            m = bn_recal(copy.deepcopy(base), loaders["train"], dev)
-                        else:
-                            m = finetune_pruned(base, a.data_root, loaders, rec, dev,
-                                                epochs=a.ft_epochs, lr=a.ft_lr, seed=seed)
+                        m = recover(base, rec, loaders, a.data_root, dev,
+                                    a.ft_epochs, a.ft_lr, seed)
                         ckpt_out = os.path.join(a.ckpt_dir, "structured", f"{name}_seed{seed}.pt")
                         save_structured_ckpt(m, ckpt_out)
                         _log_val_and_test(m, loaders, name, a.method,

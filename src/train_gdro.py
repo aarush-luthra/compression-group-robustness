@@ -26,9 +26,11 @@ from .splits import get_or_create_val_split
 from .train_erm import build_resnet18, set_seed
 
 
-def build_balanced_train_loader(root, batch_size=64, num_workers=2, seed=0):
-    """Build a group-balanced train DataLoader using WeightedRandomSampler."""
-    train_ds = Waterbirds(root, "train")
+def build_balanced_train_loader(root, batch_size=64, num_workers=2, seed=0, train_ds=None):
+    """Build a group-balanced train DataLoader using WeightedRandomSampler.
+    Pass `train_ds` to reuse an existing (e.g. RAM-cached) training dataset."""
+    if train_ds is None:
+        train_ds = Waterbirds(root, "train")
     counts = np.bincount(train_ds.group, minlength=4)
     weights = 1.0 / counts[train_ds.group]
     g = torch.Generator().manual_seed(seed)

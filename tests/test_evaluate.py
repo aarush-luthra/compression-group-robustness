@@ -3,7 +3,8 @@ import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader, TensorDataset
 
-from src.evaluate import CSV_COLUMNS, evaluate_and_log, latency_ms, log_row
+from src.evaluate import (CSV_COLUMNS, DENSE_WEIGHTS, count_weights, evaluate_and_log,
+                          latency_ms, log_row, model_size_gz_mb, model_size_mb)
 
 
 def test_latency_ms_restores_torch_num_threads():
@@ -55,3 +56,34 @@ def test_evaluate_and_log_works_on_cpu_loader(tmp_path):
     assert row["model"] == "tiny"
     assert row["size_mb"] > 0
     assert row["latency_ms"] > 0
+
+
+def _resnet18():
+    import torchvision
+    torch.manual_seed(0)
+    m = torchvision.models.resnet18(weights=None)
+    m.fc = nn.Linear(512, 2)
+    return m.eval()
+
+
+def test_sparsity_columns_and_gzip_size_reflect_unstructured_pruning():
+    from src.prune import apply_unstructured_pruning
+    dense = _resnet18()
+    pruned = apply_unstructured_pruning(dense, 0.8, method="l1")
+    assert count_weights(dense)[0] == DENSE_WEIGHTS
+    _, nz = count_weights(pruned)
+    assert abs((1 - nz / DENSE_WEIGHTS) - 0.8) < 0.01
+    assert model_size_mb(pruned) > 0.99 * model_size_mb(dense)  # dense storage
+    assert model_size_gz_mb(pruned) < 0.5 * model_size_gz_mb(dense)
+
+
+def test_log_row_upgrades_older_csv_schema(tmp_path):
+    csv_path = tmp_path / "results.csv"
+    old_cols = CSV_COLUMNS[:CSV_COLUMNS.index("latency_ms") + 1]
+    pd.DataFrame([{c: 0 for c in old_cols} | {"model": "old", "split": "test"}]).to_csv(csv_path, index=False)
+    log_row([0, 1], [0, 1], [0, 3], name="new", seed=0, split="test", csv_path=str(csv_path),
+            size_mb=1.0, latency=1.0, size_gz_mb=0.5, nonzero_params=DENSE_WEIGHTS // 2)
+    df = pd.read_csv(csv_path)
+    assert df.columns.tolist() == CSV_COLUMNS and len(df) == 2
+    assert pd.isna(df.loc[0, "size_gz_mb"])
+    assert df.loc[1, "frac_removed"] == 0.5

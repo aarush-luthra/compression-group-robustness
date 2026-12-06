@@ -15,6 +15,8 @@ from src.prune import (
     bn_recal,
     finetune_pruned,
     load_structured_ckpt,
+    make_permanent,
+    recover,
     save_structured_ckpt,
 )
 
@@ -197,3 +199,45 @@ def test_taylor_pruning_works_on_resnet18_and_saves_reloads_ckpt(tmp_path):
     reloaded = load_structured_ckpt(str(ckpt_path), device="cpu")
     x = torch.randn(2, 3, 224, 224)
     assert torch.allclose(pruned(x), reloaded(x))
+
+
+def _zero_masks(model):
+    return {n: (mod.weight == 0).clone() for n, mod in model.named_modules()
+            if isinstance(mod, (nn.Conv2d, nn.Linear))}
+
+
+def test_unstructured_recovery_keeps_pruned_weights_at_zero(tmp_path):
+    _make_mini_waterbirds(
+        tmp_path,
+        {0: [4, 2, 2, 4], 1: [2, 2, 2, 2], 2: [2, 2, 2, 2]},
+    )
+    loaders = get_loaders(
+        str(tmp_path), batch_size=4, num_workers=0, seed=0,
+        val_split_path=str(tmp_path / "val_split.json"),
+    )
+    base = apply_unstructured_pruning(_tiny_resnet18(), 0.6, method="l1", keep_masks=True)
+    pruned_before = _zero_masks(base)
+    for rec in ("none", "bn", "ft_ce", "ft_gb", "ft_gdro"):
+        m = make_permanent(recover(base, rec, loaders, str(tmp_path), "cpu", 1, 1e-2, 0))
+        assert not any(hasattr(mod, "weight_mask") for mod in m.modules())
+        after = _zero_masks(m)
+        for name, was_zero in pruned_before.items():
+            assert after[name][was_zero].all(), f"{rec}: {name} revived pruned weights"
+    # base is untouched and still prunable after every recovery
+    assert hasattr(base.layer1[0].conv1, "weight_mask")
+    assert _zero_masks(base).keys() == pruned_before.keys()
+
+
+def test_cached_loader_matches_uncached(tmp_path):
+    _make_mini_waterbirds(
+        tmp_path,
+        {0: [3, 2, 2, 3], 1: [2, 2, 2, 2], 2: [2, 2, 2, 2]},
+    )
+    kw = dict(batch_size=4, num_workers=0, seed=0,
+              val_split_path=str(tmp_path / "val_split.json"))
+    a = get_loaders(str(tmp_path), cache=False, **kw)
+    b = get_loaders(str(tmp_path), cache=True, **kw)
+    for split in ("val_a", "test"):
+        for (xa, ya, ga), (xb, yb, gb) in zip(a[split], b[split]):
+            assert torch.allclose(xa, xb, atol=1e-6)
+            assert torch.equal(ya, yb) and torch.equal(ga, gb)

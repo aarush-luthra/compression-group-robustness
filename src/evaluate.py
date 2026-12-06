@@ -1,5 +1,6 @@
 """Shared evaluation harness. Every phase (ERM, GDRO, pruned, quantized, DFR, distilled)
 must go through `evaluate_and_log` so comparisons use one code path."""
+import gzip
 import io
 import os
 import time
@@ -14,7 +15,13 @@ CSV_COLUMNS = [
     "model", "method", "compression", "sparsity", "recovery",
     "seed", "split", "overall", "g0", "g1", "g2", "g3",
     "wga", "wga_ci_low", "wga_ci_high", "size_mb", "latency_ms",
+    # Torch models only (NaN for ORT rows). size_gz_mb: gzip of the serialized
+    # state_dict, so zeroed weights show a saving. nonzero_params: non-zero
+    # conv+linear weights. frac_removed: 1 - nonzero_params / dense ResNet-18.
+    "size_gz_mb", "nonzero_params", "frac_removed",
 ]
+
+DENSE_WEIGHTS = 11_167_936  # conv + linear weights of the 2-class ResNet-18
 
 
 @torch.no_grad()
@@ -59,6 +66,34 @@ def model_size_mb(model):
     buf = io.BytesIO()
     torch.save(model.state_dict(), buf)
     return buf.getbuffer().nbytes / 1e6
+
+
+def model_size_gz_mb(model):
+    """Gzipped serialized state_dict size in MB. Dense storage hides zeroed
+    weights from `model_size_mb`; gzip shows what unstructured sparsity saves."""
+    buf = io.BytesIO()
+    torch.save(model.state_dict(), buf)
+    return len(gzip.compress(buf.getvalue(), compresslevel=6)) / 1e6
+
+
+def count_weights(model):
+    """(total, nonzero) weights over conv + linear layers, float or quantized.
+    A module still carrying pruning hooks exposes its masked weight."""
+    total = nonzero = 0
+    for m in model.modules():
+        name = type(m).__name__
+        if not (isinstance(m, (torch.nn.Conv2d, torch.nn.Linear)) or "Conv" in name or "Linear" in name):
+            continue
+        w = getattr(m, "weight", None)
+        if callable(w):  # quantized modules expose weight() as a method
+            w = w()
+        if not isinstance(w, torch.Tensor):
+            continue  # fused float containers; their inner conv is counted
+        if w.is_quantized:
+            w = w.int_repr()
+        total += w.numel()
+        nonzero += int((w != 0).sum())
+    return total, nonzero
 
 
 @torch.no_grad()
@@ -107,7 +142,8 @@ def latency_ms_ort(sess, batch_size=1, warmup=10, iters=50):
 
 def log_row(preds, labels, groups, name, seed, split, csv_path,
             size_mb, latency, method="erm", compression="none",
-            sparsity=0.0, recovery="none", compute_ci=False):
+            sparsity=0.0, recovery="none", compute_ci=False,
+            size_gz_mb=float("nan"), nonzero_params=float("nan")):
     """Summarize predictions and append one standardized row to csv_path."""
     row = {
         "model": name,
@@ -127,6 +163,9 @@ def log_row(preds, labels, groups, name, seed, split, csv_path,
     row["wga_ci_high"] = hi
     row["size_mb"] = float(size_mb)
     row["latency_ms"] = float(latency)
+    row["size_gz_mb"] = float(size_gz_mb)
+    row["nonzero_params"] = nonzero_params
+    row["frac_removed"] = 1.0 - nonzero_params / DENSE_WEIGHTS
 
     os.makedirs(os.path.dirname(csv_path) or ".", exist_ok=True)
     new_df = pd.DataFrame([row], columns=CSV_COLUMNS)
@@ -150,6 +189,8 @@ def evaluate_and_log(model, loader, name, seed, split, csv_path,
         compute_ci = (split == "test")
     preds, labels, groups = predict(model, loader, device)
     size_mb = model_size_mb(model)
+    size_gz = model_size_gz_mb(model)
+    _, nonzero = count_weights(model)
     if measure_latency:
         cpu_model = model if lat_device == "cpu" and device == "cpu" else None
         if cpu_model is None and lat_device == "cpu":
@@ -163,4 +204,5 @@ def evaluate_and_log(model, loader, name, seed, split, csv_path,
         csv_path=csv_path, size_mb=size_mb, latency=lat,
         method=method, compression=compression, sparsity=sparsity,
         recovery=recovery, compute_ci=compute_ci,
+        size_gz_mb=size_gz, nonzero_params=nonzero,
     )
