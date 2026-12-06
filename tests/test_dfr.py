@@ -1,13 +1,17 @@
 import numpy as np
+import onnx
 import pandas as pd
 import torch
 import torch.nn as nn
 import torchvision
 from PIL import Image
+from onnx import TensorProto, helper
 
-from src.dfr import fit_dfr_once, run_dfr_cli, run_dfr_eval
+from src.benchmark_dfr import package_dfr
+from src.dfr import dfr_probabilities, fit_dfr_heads, fit_dfr_once, run_dfr_cli, run_dfr_eval
 from src.metrics import summarize
 from src.prune import apply_structured_pruning, save_structured_ckpt
+from src.quantize_ort import make_ort_session
 
 
 def _synthetic_spurious_split(counts, seed=0):
@@ -48,6 +52,32 @@ def test_run_dfr_eval_averages_across_subsamples_and_swap():
     sel_wga, preds_te, y_te, g_te = run_dfr_eval(feats, n_sub_seeds=4, swap=True)
     assert sel_wga == 1.0
     assert summarize(preds_te, y_te, g_te)["wga"] == 1.0
+
+
+def test_packaged_dfr_matches_sklearn_probabilities(tmp_path):
+    xa, ya, ga = _synthetic_spurious_split([30, 6, 6, 30], seed=10)
+    xb, yb, gb = _synthetic_spurious_split([30, 6, 6, 30], seed=11)
+    val_a, val_b = (xa.astype(np.float32), ya, ga), (xb.astype(np.float32), yb, gb)
+    _, heads = fit_dfr_heads(val_a, val_b, n_sub_seeds=2)
+    features = val_a[0]
+    backbone = tmp_path / "backbone.onnx"
+    artifact = tmp_path / "dfr.onnx"
+    graph = helper.make_graph(
+        [helper.make_node("Identity", ["x"], ["features"])],
+        "test_features",
+        [helper.make_tensor_value_info("x", TensorProto.FLOAT, ["batch", 6])],
+        [helper.make_tensor_value_info("features", TensorProto.FLOAT, ["batch", 6])],
+    )
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)], ir_version=8)
+    onnx.save(model, backbone)
+
+    package_dfr(backbone, heads, artifact)
+    session = make_ort_session(str(artifact))
+    expected = dfr_probabilities(heads, features)
+    for batch in (features[:1], features):
+        probs = session.run(None, {"x": batch})[0]
+        np.testing.assert_allclose(probs, expected[:len(batch)], atol=1e-6)
+        np.testing.assert_array_equal(probs.argmax(1), expected[:len(batch)].argmax(1))
 
 
 def test_run_dfr_cli_supports_structured_and_structured_int8(tmp_path):

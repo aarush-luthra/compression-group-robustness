@@ -36,9 +36,7 @@ def extract_backbone_features(model, loaders, device):
     }
 
 
-def fit_dfr_once(feat_train, y_train, g_train, feat_sel, y_sel, g_sel,
-                 feat_test, seed=0):
-    """Fit DFR for one balanced subsample seed; return (best_sel_wga, best_C, test_preds)."""
+def _fit_dfr_head(feat_train, y_train, g_train, feat_sel, y_sel, g_sel, seed):
     n = int(min(np.bincount(g_train, minlength=4)))
     rng = np.random.default_rng(seed)
     idx = np.concatenate([
@@ -48,37 +46,48 @@ def fit_dfr_once(feat_train, y_train, g_train, feat_sel, y_sel, g_sel,
     sc = StandardScaler().fit(feat_train[idx])
     X_tr, y_tr = sc.transform(feat_train[idx]), y_train[idx]
     X_sel = sc.transform(feat_sel)
-    X_te = sc.transform(feat_test)
-
     best = (-1.0, None, None)
     for C in [0.01, 0.03, 0.1, 0.3, 1.0]:
         clf = LogisticRegression(C=C, max_iter=2000).fit(X_tr, y_tr)
         p_sel = clf.predict(X_sel)
         wga = float(np.nanmin(group_accuracies(p_sel, y_sel, g_sel)))
         if wga > best[0]:
-            best = (wga, C, clf.predict_proba(X_te))
-    return best
+            best = (wga, C, clf)
+    return (*best, sc)
+
+
+def fit_dfr_once(feat_train, y_train, g_train, feat_sel, y_sel, g_sel,
+                 feat_test, seed=0):
+    """Return validation WGA, selected C, and test probabilities for one head."""
+    wga, C, clf, sc = _fit_dfr_head(
+        feat_train, y_train, g_train, feat_sel, y_sel, g_sel, seed,
+    )
+    return wga, C, clf.predict_proba(sc.transform(feat_test))
+
+
+def fit_dfr_heads(val_a, val_b, n_sub_seeds=10, swap=True):
+    """Fit the DFR ensemble using the two validation halves."""
+    folds = [(val_b, val_a), (val_a, val_b)] if swap else [(val_b, val_a)]
+    heads, sel_wgas = [], []
+    for seed in range(n_sub_seeds):
+        for train, select in folds:
+            wga, _, clf, sc = _fit_dfr_head(*train, *select, seed)
+            sel_wgas.append(wga)
+            heads.append((sc, clf))
+    return float(np.mean(sel_wgas)), heads
+
+
+def dfr_probabilities(heads, features):
+    """Average binary class probabilities over the fitted DFR heads."""
+    return np.mean([clf.predict_proba(sc.transform(features)) for sc, clf in heads], axis=0)
 
 
 def run_dfr_eval(feats, n_sub_seeds=10, swap=True):
     """Average DFR test probabilities over 10 subsampling seeds (and optional val swap)."""
-    fa, ya, ga = feats["val_a"]
-    fb, yb, gb = feats["val_b"]
     fte, yte, gte = feats["test"]
-
-    probs_list, sel_wgas = [], []
-    for s in range(n_sub_seeds):
-        wga1, _, p1 = fit_dfr_once(fb, yb, gb, fa, ya, ga, fte, seed=s)
-        sel_wgas.append(wga1)
-        probs_list.append(p1)
-        if swap:
-            wga2, _, p2 = fit_dfr_once(fa, ya, ga, fb, yb, gb, fte, seed=s)
-            sel_wgas.append(wga2)
-            probs_list.append(p2)
-
-    mean_probs = np.mean(probs_list, axis=0)
-    preds_te = mean_probs.argmax(axis=1)
-    return float(np.mean(sel_wgas)), preds_te, yte, gte
+    sel_wga, heads = fit_dfr_heads(feats["val_a"], feats["val_b"], n_sub_seeds, swap)
+    preds_te = dfr_probabilities(heads, fte).argmax(axis=1)
+    return sel_wga, preds_te, yte, gte
 
 
 def _load_backbone_for_comp(ckpt_dir, method, comp, sparsity, seed, structured_name, dev):

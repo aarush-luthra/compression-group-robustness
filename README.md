@@ -36,9 +36,20 @@ python -m src.dfr --data_root data/waterbirds --method gdro --comp int8_random -
 
 The original three-seed mean test worst-group accuracy was 87.38% for FP32
 and 86.99% for INT8. The logged size and latency omit the DFR ensemble.
-For an end-to-end comparison, package the feature extractor and fitted
-heads, confirm they reproduce the test scores, and measure both predictors
-on the same CPU runtime with one thread and batch size one.
+
+Run the end-to-end comparison with:
+
+```bash
+python -m src.benchmark_dfr --data_root data/waterbirds
+```
+
+It packages the 20 fitted DFR heads with each backbone into one ONNX file,
+checks the probabilities against scikit-learn on `val_a`, and records test
+accuracy and the difference from the original Phase 3 WGA in
+`results/phase3/dfr_benchmark.csv`. Both models are timed with the same ONNX
+Runtime CPU provider and one thread. Latency covers complete inference from a
+preprocessed batch of one through the DFR probabilities. The benchmark
+saves the ONNX files under `checkpoints/dfr_benchmark/`.
 
 ## Data
 ```
