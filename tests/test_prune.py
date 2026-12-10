@@ -241,3 +241,47 @@ def test_cached_loader_matches_uncached(tmp_path):
         for (xa, ya, ga), (xb, yb, gb) in zip(a[split], b[split]):
             assert torch.allclose(xa, xb, atol=1e-6)
             assert torch.equal(ya, yb) and torch.equal(ga, gb)
+
+
+def test_apply_structured_pruning_supports_random_and_taylor_pooled(tmp_path):
+    _make_mini_waterbirds(
+        tmp_path,
+        {0: [6, 4, 4, 6], 1: [2, 2, 2, 2], 2: [2, 2, 2, 2]},
+    )
+    loaders = get_loaders(
+        str(tmp_path), batch_size=8, num_workers=0, seed=0,
+        val_split_path=str(tmp_path / "val_split.json"),
+    )
+    m = _tiny_resnet18()
+    for crit in ("random", "taylor_pooled"):
+        pruned = apply_structured_pruning(
+            m, 0.4, torch.randn(1, 3, 224, 224),
+            criterion=crit, train_ds=loaders["train"].dataset, device="cpu", seed=0,
+        )
+        assert model_size_mb(pruned) < model_size_mb(m) * 0.5
+        assert pruned(torch.randn(2, 3, 224, 224)).shape == (2, 2)
+
+
+def test_run_prune_cli_supports_bn_gb_and_random_structured(tmp_path):
+    from src.prune import run_prune
+
+    data_root = tmp_path / "wb"
+    _make_mini_waterbirds(
+        data_root,
+        {0: [6, 4, 4, 6], 1: [2, 2, 2, 2], 2: [2, 2, 2, 2]},
+    )
+    ckpt_dir = tmp_path / "ckpts"
+    ckpt_dir.mkdir()
+    torch.save(_tiny_resnet18().state_dict(), ckpt_dir / "erm_seed0.pt")
+    csv_path = tmp_path / "results.csv"
+
+    run_prune(
+        data_root=str(data_root), ckpt_dir=str(ckpt_dir), method="erm",
+        seeds=[0], sparsities=[0.4], mode="structured",
+        criteria=["random", "taylor_pooled"], recovery=["bn_gb"],
+        results_csv=str(csv_path), batch_size=8, num_workers=0,
+        val_split_path=str(tmp_path / "val_split.json"),
+    )
+    df = pd.read_csv(csv_path)
+    models = set(df[df["split"] == "test"]["model"])
+    assert {"erm_structured_random_p40_bn_gb", "erm_structured_taylor_pooled_p40_bn_gb"} == models

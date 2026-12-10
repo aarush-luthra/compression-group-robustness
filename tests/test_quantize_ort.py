@@ -128,3 +128,74 @@ def test_run_quantize_ort_supports_structured_pruned_checkpoint(tmp_path):
     assert all(df["compression"] == "structured_int8_balanced")
     assert all(df["recovery"] == "bn")
     assert df["size_mb"].iloc[0] < model_size_mb(pruned) * 0.45
+
+
+def test_run_quantize_ort_logs_post_int8_logit_bias_control(tmp_path):
+    import pandas as pd
+    from PIL import Image
+
+    data_root = tmp_path / "wb"
+    rows = []
+    for split_id, counts in {0: [6, 6, 6, 6], 1: [2, 2, 2, 2], 2: [2, 2, 2, 2]}.items():
+        for g, n in enumerate(counts):
+            for i in range(n):
+                rel = f"s{split_id}/g{g}_{i}.png"
+                p = data_root / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                Image.new("RGB", (8, 8), color=(g * 40, 80, 120)).save(p)
+                rows.append({"img_filename": rel, "y": g // 2, "place": g % 2, "split": split_id})
+    pd.DataFrame(rows).to_csv(data_root / "metadata.csv", index=False)
+
+    ckpt_dir = tmp_path / "checkpoints"
+    ckpt_dir.mkdir()
+    torch.save(_tiny_resnet18().state_dict(), ckpt_dir / "erm_seed0.pt")
+    csv_path = tmp_path / "results.csv"
+
+    run_quantize_ort(
+        data_root=str(data_root), ckpt_dir=str(ckpt_dir), method="erm",
+        seeds=[0], calib_modes=["balanced"], out_dir=str(tmp_path / "ort"),
+        results_csv=str(csv_path), batch_size=4, num_workers=0,
+        n_calib=16, log_bias_control=True,
+        val_split_path=str(tmp_path / "val_split.json"),
+    )
+
+    df = pd.read_csv(csv_path)
+    test_models = set(df[df["split"] == "test"]["model"])
+    assert {"erm_int8_balanced", "erm_int8_balanced_bias"} == test_models
+    bias_row = df[(df["split"] == "test") & (df["model"] == "erm_int8_balanced_bias")].iloc[0]
+    assert bias_row["recovery"] == "logit_bias"
+
+
+def test_quantize_ort_cli_accepts_val_split_path(tmp_path, monkeypatch):
+    import sys
+    import pandas as pd
+    from PIL import Image
+    from src.quantize_ort import main
+
+    data_root = tmp_path / "wb"
+    rows = []
+    for split_id, counts in {0: [6, 6, 6, 6], 1: [2, 2, 2, 2], 2: [2, 2, 2, 2]}.items():
+        for g, n in enumerate(counts):
+            for i in range(n):
+                rel = f"s{split_id}/g{g}_{i}.png"
+                p = data_root / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                Image.new("RGB", (8, 8), color=(g * 40, 80, 120)).save(p)
+                rows.append({"img_filename": rel, "y": g // 2, "place": g % 2, "split": split_id})
+    pd.DataFrame(rows).to_csv(data_root / "metadata.csv", index=False)
+
+    ckpt_dir = tmp_path / "checkpoints"
+    ckpt_dir.mkdir()
+    torch.save(_tiny_resnet18().state_dict(), ckpt_dir / "erm_seed0.pt")
+    val_split = tmp_path / "custom_split.json"
+    csv_path = tmp_path / "results.csv"
+
+    monkeypatch.setattr(sys, "argv", [
+        "src.quantize_ort", "--data_root", str(data_root), "--ckpt_dir", str(ckpt_dir),
+        "--seeds", "0", "--calib_modes", "balanced", "--n_calib", "8",
+        "--out_dir", str(tmp_path / "ort"), "--results_csv", str(csv_path),
+        "--num_workers", "0", "--val_split_path", str(val_split),
+    ])
+    main()
+    assert val_split.exists()
+    assert csv_path.exists()

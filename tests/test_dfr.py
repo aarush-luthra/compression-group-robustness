@@ -123,3 +123,39 @@ def test_run_dfr_cli_supports_structured_and_structured_int8(tmp_path):
     assert list(df["compression"]) == ["structured", "structured_int8_balanced"]
     assert all(df["recovery"] == "dfr")
     assert df.loc[1, "size_mb"] < df.loc[0, "size_mb"] * 0.45
+
+
+def test_dfr_cli_accepts_val_split_path(tmp_path, monkeypatch):
+    import sys
+    from PIL import Image
+    from src.dfr import main
+
+    data_root = tmp_path / "wb"
+    rows = []
+    for split_id, counts in {0: [4, 4, 4, 4], 1: [4, 4, 4, 4], 2: [2, 2, 2, 2]}.items():
+        for g, n in enumerate(counts):
+            for i in range(n):
+                rel = f"s{split_id}/g{g}_{i}.png"
+                p = data_root / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                Image.new("RGB", (8, 8), color=(g * 40, 80, 120)).save(p)
+                rows.append({"img_filename": rel, "y": g // 2, "place": g % 2, "split": split_id})
+    pd.DataFrame(rows).to_csv(data_root / "metadata.csv", index=False)
+
+    ckpt_dir = tmp_path / "checkpoints"
+    ckpt_dir.mkdir()
+    m = torchvision.models.resnet18(weights=None)
+    m.fc = nn.Linear(m.fc.in_features, 2)
+    torch.save(m.state_dict(), ckpt_dir / "erm_seed0.pt")
+    val_split = tmp_path / "custom_dfr_split.json"
+    csv_path = tmp_path / "results.csv"
+
+    monkeypatch.setattr(sys, "argv", [
+        "src.dfr", "--data_root", str(data_root), "--ckpt_dir", str(ckpt_dir),
+        "--seeds", "0", "--comp", "none", "--n_sub_seeds", "1", "--no_swap",
+        "--num_workers", "0", "--results_csv", str(csv_path),
+        "--val_split_path", str(val_split),
+    ])
+    main()
+    assert val_split.exists()
+    assert csv_path.exists()

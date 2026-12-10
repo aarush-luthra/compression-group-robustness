@@ -25,7 +25,8 @@ from onnxruntime.quantization import CalibrationDataReader, QuantType, quantize_
 from onnxruntime.quantization.shape_inference import quant_pre_process
 
 from .data import Waterbirds, get_loaders
-from .evaluate import latency_ms_ort, log_row, predict_ort, predict_ort_logits
+from .evaluate import latency_ms_ort, log_row, predict_ort_logits
+from .metrics import best_bias
 from .prune import build_resnet18_fp32, load_structured_ckpt
 
 
@@ -118,6 +119,7 @@ def run_quantize_ort(data_root, ckpt_dir="checkpoints", method="erm",
                      out_dir="checkpoints/ort", results_csv="results/results.csv",
                      batch_size=64, num_workers=2, structured_name=None,
                      sparsity=0.0, recovery="none", n_calib=200,
+                     log_bias_control=False,
                      val_split_path="results/val_split.json"):
     """Run static ORT INT8 quantization across seeds and calibration modes."""
     loaders = get_loaders(
@@ -154,19 +156,34 @@ def run_quantize_ort(data_root, ckpt_dir="checkpoints", method="erm",
             sess = make_ort_session(onnx_path, threads=1)
             lat = latency_ms_ort(sess, batch_size=1)
 
-            preds_va, y_va, g_va = predict_ort(sess, loaders["val_a"])
-            log_row(preds_va, y_va, g_va, name=name, seed=seed, split="val_a",
+            logits_va, y_va, g_va = predict_ort_logits(sess, loaders["val_a"])
+            log_row(logits_va.argmax(1), y_va, g_va, name=name, seed=seed, split="val_a",
                     csv_path=results_csv, size_mb=size_mb, latency=lat,
                     method=method, compression=comp, sparsity=sparsity,
                     recovery=rec, compute_ci=False)
 
-            preds_te, y_te, g_te = predict_ort(sess, loaders["test"])
-            row = log_row(preds_te, y_te, g_te, name=name, seed=seed, split="test",
+            logits_te, y_te, g_te = predict_ort_logits(sess, loaders["test"])
+            row = log_row(logits_te.argmax(1), y_te, g_te, name=name, seed=seed, split="test",
                           csv_path=results_csv, size_mb=size_mb, latency=lat,
                           method=method, compression=comp, sparsity=sparsity,
                           recovery=rec, compute_ci=True)
             print(f"[{name} seed {seed}] TEST overall={row['overall']:.4f} "
                   f"wga={row['wga']:.4f} size={size_mb:.2f}MB lat={lat:.1f}ms")
+
+            if log_bias_control:
+                b = best_bias(logits_va, y_va, g_va)
+                bias_rec = "logit_bias" if rec == "none" else f"{rec}+logit_bias"
+                log_row((logits_va[:, 1] + b > logits_va[:, 0]).astype(int), y_va, g_va,
+                        name=f"{name}_bias", seed=seed, split="val_a",
+                        csv_path=results_csv, size_mb=size_mb, latency=lat,
+                        method=method, compression=comp, sparsity=sparsity,
+                        recovery=bias_rec, compute_ci=False)
+                brow = log_row((logits_te[:, 1] + b > logits_te[:, 0]).astype(int), y_te, g_te,
+                               name=f"{name}_bias", seed=seed, split="test",
+                               csv_path=results_csv, size_mb=size_mb, latency=lat,
+                               method=method, compression=comp, sparsity=sparsity,
+                               recovery=bias_rec, compute_ci=True)
+                print(f"[{name}_bias (b={b:+.2f}) seed {seed}] TEST overall={brow['overall']:.4f} wga={brow['wga']:.4f}")
 
 
 def main():
@@ -186,6 +203,8 @@ def main():
     ap.add_argument("--sparsity", type=float, default=0.0)
     ap.add_argument("--recovery", default="none")
     ap.add_argument("--n_calib", type=int, default=200)
+    ap.add_argument("--log_bias_control", action="store_true")
+    ap.add_argument("--val_split_path", default="results/val_split.json")
     a = ap.parse_args()
 
     run_quantize_ort(
@@ -194,6 +213,7 @@ def main():
         results_csv=a.results_csv, batch_size=a.batch_size,
         num_workers=a.num_workers, structured_name=a.structured_name,
         sparsity=a.sparsity, recovery=a.recovery, n_calib=a.n_calib,
+        log_bias_control=a.log_bias_control, val_split_path=a.val_split_path,
     )
 
 

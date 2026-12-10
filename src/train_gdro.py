@@ -20,7 +20,7 @@ import torch.nn.functional as F
 from torch.utils.data import DataLoader, Subset, WeightedRandomSampler
 
 from .data import Waterbirds, get_loaders
-from .evaluate import evaluate_and_log, predict
+from .evaluate import evaluate_and_log, get_device, predict
 from .metrics import summarize
 from .splits import get_or_create_val_split
 from .train_erm import build_resnet18, set_seed
@@ -70,8 +70,7 @@ def train_one(data_root, seed, wd, C, epochs=30, lr=1e-3, eta=0.01,
               val_split_path="results/val_split.json", save_ckpt=True):
     """Train one Group-DRO ResNet-18 run, returning (best_val_a_wga, ckpt_path)."""
     set_seed(seed)
-    dev = ("cuda" if torch.cuda.is_available()
-           else "mps" if torch.backends.mps.is_available() else "cpu")
+    dev = get_device()
 
     train_loader, counts = build_balanced_train_loader(
         data_root, batch_size=batch_size, num_workers=num_workers, seed=seed
@@ -111,8 +110,7 @@ def train_one(data_root, seed, wd, C, epochs=30, lr=1e-3, eta=0.01,
 
 def evaluate_gdro_ckpt(data_root, ckpt_path, seed, results_csv, batch_size=64, num_workers=2):
     """Evaluate a saved Group-DRO checkpoint on val_a and test."""
-    dev = ("cuda" if torch.cuda.is_available()
-           else "mps" if torch.backends.mps.is_available() else "cpu")
+    dev = get_device()
     loaders = get_loaders(data_root, batch_size, num_workers, seed=seed)
     model = build_resnet18(pretrained=False).to(dev)
     model.load_state_dict(torch.load(ckpt_path, map_location=dev, weights_only=True))

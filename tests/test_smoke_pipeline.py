@@ -75,13 +75,13 @@ def test_phase3_cli_smoke_pipeline(tmp_path):
     run_mod(
         "src.prune", "--data_root", str(data_root), "--ckpt_dir", str(ckpt_dir),
         "--method", "gdro", "--mode", "structured", "--criteria", "l1", "taylor_minimax",
-        "--sparsities", "0.4", "--recovery", "none", "bn", "ft_gdro", "--ft_epochs", "1",
+        "--sparsities", "0.4", "--recovery", "none", "bn", "bn_gb", "ft_gdro", "--ft_epochs", "1",
         "--seeds", "0", "--batch_size", "8", "--num_workers", "0",
         "--results_csv", str(results_csv),
     )
     run_mod(
         "src.quantize_ort", "--data_root", str(data_root), "--ckpt_dir", str(ckpt_dir),
-        "--method", "erm", "--seeds", "0", "--calib_modes", "balanced",
+        "--method", "erm", "--seeds", "0", "--calib_modes", "balanced", "--log_bias_control",
         "--out_dir", str(tmp_path / "ort"),
         "--batch_size", "8", "--num_workers", "0", "--results_csv", str(results_csv),
     )
@@ -115,11 +115,13 @@ def test_phase3_cli_smoke_pipeline(tmp_path):
         "erm_bias",
         "gdro_structured_p40_none",
         "gdro_structured_p40_bn",
+        "gdro_structured_p40_bn_gb",
         "gdro_structured_p40_ft_gdro",
         "gdro_structured_taylor_minimax_p40_bn",
         "gdro_structured_taylor_minimax_p40_bn_int8_balanced",
         "gdro_structured_taylor_minimax_p40_bn_int8_balanced_dfr",
         "erm_int8_balanced",
+        "erm_int8_balanced_bias",
         "erm_int8_balanced_dfr",
     }.issubset(test_models)
     test_rows = df[df["split"] == "test"]

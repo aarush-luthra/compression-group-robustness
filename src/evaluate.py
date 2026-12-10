@@ -24,6 +24,17 @@ CSV_COLUMNS = [
 DENSE_WEIGHTS = 11_167_936  # conv + linear weights of the 2-class ResNet-18
 
 
+def get_device(prefer_gpu: bool = True) -> str:
+    """Return the best available PyTorch device ('cuda', 'mps', or 'cpu')."""
+    if not prefer_gpu:
+        return "cpu"
+    if torch.cuda.is_available():
+        return "cuda"
+    if torch.backends.mps.is_available():
+        return "mps"
+    return "cpu"
+
+
 @torch.no_grad()
 def predict_logits(model, loader, device):
     """Return (logits_np, labels_np, groups_np) for a PyTorch model."""

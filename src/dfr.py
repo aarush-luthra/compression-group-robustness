@@ -21,7 +21,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
 
 from .data import Waterbirds, get_loaders
-from .evaluate import latency_ms, log_row, model_size_mb, predict_logits
+from .evaluate import get_device, latency_ms, log_row, model_size_mb, predict_logits
 from .metrics import group_accuracies
 from .prune import apply_unstructured_pruning, build_resnet18_fp32, load_structured_ckpt
 
@@ -111,7 +111,7 @@ def run_dfr_cli(data_root, ckpt_dir="checkpoints", method="erm", comp="none",
                 structured_name=None, n_calib=200,
                 val_split_path="results/val_split.json"):
     """Run DFR evaluation across seeds for uncompressed, pruned, or INT8 backbones."""
-    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    dev = get_device()
     loaders = get_loaders(
         data_root, batch_size, num_workers, seed=0, val_split_path=val_split_path,
     )
@@ -179,6 +179,7 @@ def main():
     ap.add_argument("--results_csv", default="results/results.csv")
     ap.add_argument("--batch_size", type=int, default=64)
     ap.add_argument("--num_workers", type=int, default=2)
+    ap.add_argument("--val_split_path", default="results/val_split.json")
     a = ap.parse_args()
 
     run_dfr_cli(
@@ -186,6 +187,7 @@ def main():
         sparsity=a.sparsity, seeds=a.seeds, n_sub_seeds=a.n_sub_seeds,
         swap=not a.no_swap, results_csv=a.results_csv, batch_size=a.batch_size,
         num_workers=a.num_workers, structured_name=a.structured_name, n_calib=a.n_calib,
+        val_split_path=a.val_split_path,
     )
 
 

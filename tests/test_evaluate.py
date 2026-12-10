@@ -4,7 +4,14 @@ import torch.nn as nn
 from torch.utils.data import DataLoader, TensorDataset
 
 from src.evaluate import (CSV_COLUMNS, DENSE_WEIGHTS, count_weights, evaluate_and_log,
-                          latency_ms, log_row, model_size_gz_mb, model_size_mb)
+                          get_device, latency_ms, log_row, model_size_gz_mb, model_size_mb)
+
+
+def test_get_device_detects_available_accelerator():
+    expected = ("cuda" if torch.cuda.is_available()
+                else "mps" if torch.backends.mps.is_available() else "cpu")
+    assert get_device() == expected
+    assert get_device(prefer_gpu=False) == "cpu"
 
 
 def test_latency_ms_restores_torch_num_threads():

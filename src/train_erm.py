@@ -16,7 +16,7 @@ import torch.nn as nn
 import torchvision
 
 from .data import get_loaders, group_counts
-from .evaluate import evaluate_and_log, predict
+from .evaluate import evaluate_and_log, get_device, predict
 from .metrics import summarize
 
 
@@ -32,17 +32,12 @@ def build_resnet18(pretrained=True):
     return m
 
 
-def _default_device():
-    return ("cuda" if torch.cuda.is_available()
-            else "mps" if torch.backends.mps.is_available() else "cpu")
-
-
 def train_one(data_root, seed=0, epochs=30, lr=1e-3, wd=1e-4, batch_size=64,
               num_workers=2, out_dir="checkpoints", val_split="val_a",
               val_split_path="results/val_split.json", pretrained=True):
     """Train one ERM ResNet-18 seed, selecting best checkpoint by `val_split` WGA."""
     set_seed(seed)
-    dev = _default_device()
+    dev = get_device()
     print("device:", dev)
     loaders = get_loaders(
         data_root, batch_size, num_workers, seed, val_split_path=val_split_path,
@@ -77,7 +72,7 @@ def evaluate_erm_ckpt(data_root, ckpt_path, seed, results_csv, batch_size=64,
                       num_workers=2, val_split="val_a",
                       val_split_path="results/val_split.json"):
     """Evaluate an ERM checkpoint on `val_split` and `test` via the shared harness."""
-    dev = _default_device()
+    dev = get_device()
     loaders = get_loaders(
         data_root, batch_size, num_workers, seed=seed, val_split_path=val_split_path,
     )

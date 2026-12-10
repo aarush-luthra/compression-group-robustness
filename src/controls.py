@@ -17,7 +17,7 @@ import os
 import torch
 
 from .data import get_loaders
-from .evaluate import evaluate_and_log, latency_ms, log_row, model_size_mb, predict_logits
+from .evaluate import evaluate_and_log, get_device, latency_ms, log_row, model_size_mb, predict_logits
 from .metrics import best_bias
 from .prune import apply_unstructured_pruning, build_resnet18_fp32
 
@@ -62,10 +62,13 @@ def main():
     ap.add_argument("--results_csv", default="results/results.csv")
     ap.add_argument("--batch_size", type=int, default=64)
     ap.add_argument("--num_workers", type=int, default=2)
+    ap.add_argument("--val_split_path", default="results/val_split.json")
     a = ap.parse_args()
 
-    dev = "cuda" if torch.cuda.is_available() else "cpu"
-    loaders = get_loaders(a.data_root, a.batch_size, a.num_workers, seed=0)
+    dev = get_device()
+    loaders = get_loaders(
+        a.data_root, a.batch_size, a.num_workers, seed=0, val_split_path=a.val_split_path,
+    )
 
     for seed in a.seeds:
         ckpt = os.path.join(a.ckpt_dir, f"{a.method}_seed{seed}.pt")

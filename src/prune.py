@@ -29,7 +29,7 @@ import torch.nn.utils.prune as torch_prune
 import torchvision
 
 from .data import get_loaders
-from .evaluate import evaluate_and_log, predict
+from .evaluate import evaluate_and_log, get_device, predict
 from .metrics import summarize
 from .train_gdro import build_balanced_train_loader, gdro_step
 
@@ -41,14 +41,6 @@ def build_resnet18_fp32(ckpt_path: str, device: str = "cpu"):
     m.load_state_dict(state)
     m.to(device).eval()
     return m
-
-
-def get_device():
-    if torch.cuda.is_available():
-        return "cuda"
-    if torch.backends.mps.is_available():
-        return "mps"
-    return "cpu"
 
 
 def apply_unstructured_pruning(model: nn.Module, sparsity: float,
@@ -101,6 +93,24 @@ def load_structured_ckpt(path: str, device: str = "cpu") -> nn.Module:
     return m.to(device).eval()
 
 
+def _accumulate_grads(m: nn.Module, train_ds, idxs, device: str):
+    """Accumulate mean CE gradients over `idxs` in eval mode."""
+    m.zero_grad(set_to_none=True)
+    n_k = len(idxs)
+    for start in range(0, n_k, 32):
+        batch_idx = idxs[start:start + 32]
+        items = [train_ds[int(i)] for i in batch_idx]
+        x = torch.stack([it[0] for it in items], dim=0).to(device)
+        y = torch.tensor([it[1] for it in items], dtype=torch.long, device=device)
+        loss = F.cross_entropy(m(x), y, reduction="sum") / n_k
+        loss.backward()
+    return {
+        name: p.grad.detach().cpu().clone()
+        for name, p in m.named_parameters()
+        if p.grad is not None
+    }
+
+
 def compute_group_taylor_grads(model: nn.Module, train_ds, device: str = "cpu",
                                max_per_group: int = 64, seed: int = 0):
     """Compute per-group first-order CE loss gradients on a balanced subset of `train_ds`."""
@@ -119,23 +129,21 @@ def compute_group_taylor_grads(model: nn.Module, train_ds, device: str = "cpu",
             continue
         if len(g_idx) > max_per_group:
             g_idx = rng.choice(g_idx, size=max_per_group, replace=False)
-
-        m.zero_grad(set_to_none=True)
-        n_k = len(g_idx)
-        for start in range(0, n_k, 32):
-            batch_idx = g_idx[start:start + 32]
-            items = [train_ds[int(i)] for i in batch_idx]
-            x = torch.stack([it[0] for it in items], dim=0).to(device)
-            y = torch.tensor([it[1] for it in items], dtype=torch.long, device=device)
-            loss = F.cross_entropy(m(x), y, reduction="sum") / n_k
-            loss.backward()
-
-        grads_by_group[k] = {
-            name: p.grad.detach().cpu().clone()
-            for name, p in m.named_parameters()
-            if p.grad is not None
-        }
+        grads_by_group[k] = _accumulate_grads(m, train_ds, g_idx, device)
     return grads_by_group, counts
+
+
+def compute_pooled_taylor_grads(model: nn.Module, train_ds, device: str = "cpu",
+                                max_samples: int = 256, seed: int = 0):
+    """Compute pooled ERM first-order CE loss gradients (Molchanov et al., CVPR 2019)."""
+    m = copy.deepcopy(model).to(device).eval()
+    for p in m.parameters():
+        p.requires_grad_(True)
+
+    rng = np.random.default_rng(seed)
+    n_tot = min(len(train_ds), max_samples)
+    idxs = rng.choice(len(train_ds), size=n_tot, replace=False)
+    return {0: _accumulate_grads(m, train_ds, idxs, device)}
 
 
 class GroupAwareTaylorImportance:
@@ -202,6 +210,15 @@ def apply_structured_pruning(model: nn.Module, sparsity: float,
 
     if criterion == "l1":
         imp = tp.importance.MagnitudeImportance(p=1)
+    elif criterion == "random":
+        imp = tp.importance.RandomImportance()
+    elif criterion == "taylor_pooled":
+        if train_ds is None:
+            raise ValueError("train_ds is required for criterion=taylor_pooled")
+        grads_by_group = compute_pooled_taylor_grads(
+            model, train_ds, device=device, max_samples=max_per_group * 4, seed=seed,
+        )
+        imp = GroupAwareTaylorImportance(m, grads_by_group, mode="taylor_bal")
     else:
         if train_ds is None:
             raise ValueError(f"train_ds is required for criterion={criterion}")
@@ -291,6 +308,13 @@ def recover(base, rec, loaders, data_root, dev, epochs, lr, seed):
         return copy.deepcopy(refresh_masked_weights(base)).to(dev).eval()
     if rec == "bn":
         return bn_recal(copy.deepcopy(refresh_masked_weights(base)), loaders["train"], dev)
+    if rec == "bn_gb":
+        bal_loader, _ = build_balanced_train_loader(
+            data_root, batch_size=loaders["train"].batch_size,
+            num_workers=loaders["train"].num_workers, seed=seed,
+            train_ds=loaders["train"].dataset,
+        )
+        return bn_recal(copy.deepcopy(refresh_masked_weights(base)), bal_loader, dev)
     return finetune_pruned(base, data_root, loaders, rec, dev, epochs=epochs, lr=lr, seed=seed)
 
 
@@ -308,12 +332,82 @@ def _log_val_and_test(model, loaders, name, method, comp, sp, rec, seed, csv_pat
     hist = np.bincount(preds_va, minlength=2).tolist()
     print(f"    [sanity] val_a class histogram={hist}")
     evaluate_and_log(model, loaders["val_a"], name, seed, "val_a", csv_path,
-                     device=dev, lat_device="cpu", method=method,
-                     compression=comp, sparsity=sp, recovery=rec)
+                     device=dev, lat_device="cpu", measure_latency=False,
+                     method=method, compression=comp, sparsity=sp, recovery=rec)
     row = evaluate_and_log(model, loaders["test"], name, seed, "test", csv_path,
-                           device=dev, lat_device="cpu", method=method,
-                           compression=comp, sparsity=sp, recovery=rec)
+                           device=dev, lat_device="cpu", measure_latency=True,
+                           method=method, compression=comp, sparsity=sp, recovery=rec)
     print(f"    TEST overall={row['overall']:.4f} wga={row['wga']:.4f} size={row['size_mb']:.2f}MB")
+
+
+def run_prune(data_root, ckpt_dir="checkpoints", method="erm", seeds=(0, 1, 2),
+              sparsities=None, mode="both", criteria=("l1",),
+              recovery=("none", "bn", "ft_ce", "ft_gb", "ft_gdro"),
+              unstructured_recovery=("none",), ft_epochs=5, ft_lr=1e-4,
+              results_csv="results/results.csv", batch_size=64, num_workers=2,
+              val_split_path="results/val_split.json", cache=False, resume=False):
+    """Run unstructured and/or structured pruning sweep with recovery."""
+    dev = get_device()
+    print("device:", dev)
+    loaders = get_loaders(data_root, batch_size, num_workers, seed=0,
+                          val_split_path=val_split_path, cache=cache)
+    example_input = torch.randn(1, 3, 224, 224)
+    done = already_logged(results_csv) if resume else set()
+
+    for seed in seeds:
+        ckpt = os.path.join(ckpt_dir, f"{method}_seed{seed}.pt")
+        if not os.path.exists(ckpt):
+            print(f"[skip] {ckpt} not found")
+            continue
+
+        model_fp32 = build_resnet18_fp32(ckpt, device=dev)
+
+        if mode in ("unstructured", "both"):
+            sps = sparsities or SPARSITIES
+            print(f"\n===== {method} seed {seed} – Unstructured pruning =====")
+            for sp in sps:
+                names = {rec: f"{method}_unstructured_p{int(sp * 100)}"
+                         + ("" if rec == "none" else f"_{rec}") for rec in unstructured_recovery}
+                todo = [r for r in unstructured_recovery if (names[r], seed) not in done]
+                if not todo:
+                    print(f"  [resume] sparsity={sp:.0%} done")
+                    continue
+                base = apply_unstructured_pruning(model_fp32, sp, method="l1", keep_masks=True)
+                for rec in todo:
+                    name = names[rec]
+                    print(f"  sparsity={sp:.0%}  recovery={rec}  ({name})")
+                    m = recover(base, rec, loaders, data_root, dev, ft_epochs, ft_lr, seed)
+                    _log_val_and_test(make_permanent(m), loaders, name, method,
+                                      "unstructured", sp, rec, seed, results_csv, dev)
+
+        if mode in ("structured", "both"):
+            sps = sparsities or STRUCT_SPARSITIES
+            print(f"\n===== {method} seed {seed} – Structured pruning =====")
+            model_cpu = model_fp32.cpu()
+            for crit in criteria:
+                comp = "structured" if crit == "l1" else f"structured_{crit}"
+                infix = "" if crit == "l1" else f"_{crit}"
+                for sp in sps:
+                    todo = [r for r in recovery
+                            if (f"{method}_structured{infix}_p{int(sp * 100)}_{r}", seed) not in done]
+                    if not todo:
+                        print(f"  [resume] {crit} sparsity={sp:.0%} done")
+                        continue
+                    base = apply_structured_pruning(
+                        model_cpu, sp, example_input, criterion=crit,
+                        train_ds=loaders["train"].dataset, device=dev, seed=seed,
+                    )
+                    if base is None:
+                        continue
+                    for rec in todo:
+                        name = f"{method}_structured{infix}_p{int(sp * 100)}_{rec}"
+                        print(f"  criterion={crit}  sparsity={sp:.0%}  recovery={rec}  ({name})")
+                        m = recover(base, rec, loaders, data_root, dev,
+                                    ft_epochs, ft_lr, seed)
+                        ckpt_out = os.path.join(ckpt_dir, "structured", f"{name}_seed{seed}.pt")
+                        save_structured_ckpt(m, ckpt_out)
+                        _log_val_and_test(m, loaders, name, method,
+                                          comp, sp, rec, seed, results_csv, dev)
 
 
 def main():
@@ -325,12 +419,12 @@ def main():
     ap.add_argument("--sparsities", type=float, nargs="+", default=None)
     ap.add_argument("--mode", choices=["unstructured", "structured", "both"], default="both")
     ap.add_argument("--criteria", nargs="+", default=["l1"],
-                    choices=["l1", "taylor_erm", "taylor_bal", "taylor_minimax"])
+                    choices=["l1", "random", "taylor_pooled", "taylor_erm", "taylor_bal", "taylor_minimax"])
     ap.add_argument("--recovery", nargs="+",
                     default=["none", "bn", "ft_ce", "ft_gb", "ft_gdro"],
-                    choices=["none", "bn", "ft_ce", "ft_gb", "ft_gdro"])
+                    choices=["none", "bn", "bn_gb", "ft_ce", "ft_gb", "ft_gdro"])
     ap.add_argument("--unstructured_recovery", nargs="+", default=["none"],
-                    choices=["none", "bn", "ft_ce", "ft_gb", "ft_gdro"],
+                    choices=["none", "bn", "bn_gb", "ft_ce", "ft_gb", "ft_gdro"],
                     help="recovery after unstructured pruning; `none` keeps the original names")
     ap.add_argument("--ft_epochs", type=int, default=5)
     ap.add_argument("--ft_lr", type=float, default=1e-4)
@@ -343,67 +437,15 @@ def main():
                     help="skip (model, seed) pairs that already have a test row in results_csv")
     a = ap.parse_args()
 
-    dev = get_device()
-    print("device:", dev)
-    loaders = get_loaders(a.data_root, a.batch_size, a.num_workers, seed=0,
-                          val_split_path=a.val_split_path, cache=a.cache)
-    example_input = torch.randn(1, 3, 224, 224)
-    done = already_logged(a.results_csv) if a.resume else set()
-
-    for seed in a.seeds:
-        ckpt = os.path.join(a.ckpt_dir, f"{a.method}_seed{seed}.pt")
-        if not os.path.exists(ckpt):
-            print(f"[skip] {ckpt} not found")
-            continue
-
-        model_fp32 = build_resnet18_fp32(ckpt, device=dev)
-
-        if a.mode in ("unstructured", "both"):
-            sps = a.sparsities or SPARSITIES
-            print(f"\n===== {a.method} seed {seed} – Unstructured pruning =====")
-            for sp in sps:
-                names = {rec: f"{a.method}_unstructured_p{int(sp * 100)}"
-                         + ("" if rec == "none" else f"_{rec}") for rec in a.unstructured_recovery}
-                todo = [r for r in a.unstructured_recovery if (names[r], seed) not in done]
-                if not todo:
-                    print(f"  [resume] sparsity={sp:.0%} done")
-                    continue
-                base = apply_unstructured_pruning(model_fp32, sp, method="l1", keep_masks=True)
-                for rec in todo:
-                    name = names[rec]
-                    print(f"  sparsity={sp:.0%}  recovery={rec}  ({name})")
-                    m = recover(base, rec, loaders, a.data_root, dev, a.ft_epochs, a.ft_lr, seed)
-                    _log_val_and_test(make_permanent(m), loaders, name, a.method,
-                                      "unstructured", sp, rec, seed, a.results_csv, dev)
-
-        if a.mode in ("structured", "both"):
-            sps = a.sparsities or STRUCT_SPARSITIES
-            print(f"\n===== {a.method} seed {seed} – Structured pruning =====")
-            model_cpu = model_fp32.cpu()
-            for crit in a.criteria:
-                comp = "structured" if crit == "l1" else f"structured_{crit}"
-                infix = "" if crit == "l1" else f"_{crit}"
-                for sp in sps:
-                    todo = [r for r in a.recovery
-                            if (f"{a.method}_structured{infix}_p{int(sp * 100)}_{r}", seed) not in done]
-                    if not todo:
-                        print(f"  [resume] {crit} sparsity={sp:.0%} done")
-                        continue
-                    base = apply_structured_pruning(
-                        model_cpu, sp, example_input, criterion=crit,
-                        train_ds=loaders["train"].dataset, device=dev, seed=seed,
-                    )
-                    if base is None:
-                        continue
-                    for rec in todo:
-                        name = f"{a.method}_structured{infix}_p{int(sp * 100)}_{rec}"
-                        print(f"  criterion={crit}  sparsity={sp:.0%}  recovery={rec}  ({name})")
-                        m = recover(base, rec, loaders, a.data_root, dev,
-                                    a.ft_epochs, a.ft_lr, seed)
-                        ckpt_out = os.path.join(a.ckpt_dir, "structured", f"{name}_seed{seed}.pt")
-                        save_structured_ckpt(m, ckpt_out)
-                        _log_val_and_test(m, loaders, name, a.method,
-                                          comp, sp, rec, seed, a.results_csv, dev)
+    run_prune(
+        data_root=a.data_root, ckpt_dir=a.ckpt_dir, method=a.method,
+        seeds=a.seeds, sparsities=a.sparsities, mode=a.mode,
+        criteria=a.criteria, recovery=a.recovery,
+        unstructured_recovery=a.unstructured_recovery, ft_epochs=a.ft_epochs,
+        ft_lr=a.ft_lr, results_csv=a.results_csv, batch_size=a.batch_size,
+        num_workers=a.num_workers, val_split_path=a.val_split_path,
+        cache=a.cache, resume=a.resume,
+    )
 
 
 if __name__ == "__main__":
