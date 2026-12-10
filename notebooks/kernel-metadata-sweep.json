@@ -1,0 +1,17 @@
+{
+  "id": "KAGGLE_USERNAME/waterbirds-unstructured-sweep",
+  "title": "Waterbirds Unstructured Sweep",
+  "code_file": "phase3_unstructured_sweep.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "dataset_sources": [
+    "satwiksps/waterbirds-spurious-correlation-benchmark"
+  ],
+  "competition_sources": [],
+  "kernel_sources": [
+    "ashwadilraj/p3-anndl"
+  ]
+}

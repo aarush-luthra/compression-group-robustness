@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Push phase1_kaggle.ipynb or phase3_kaggle.ipynb to Kaggle as a PRIVATE GPU notebook.
-# Usage: KAGGLE_USERNAME=<user> notebooks/push_to_kaggle.sh [phase1|phase3]
+# Usage: KAGGLE_USERNAME=<user> notebooks/push_to_kaggle.sh [phase1|phase3|sweep]
 # Needs a Kaggle API token: ~/.kaggle/access_token (KGAT_...) or ~/.kaggle/kaggle.json.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -16,8 +16,13 @@ case "$PHASE" in
     META="kernel-metadata-phase3.json"
     SLUG="waterbirds-phase-3-robust-compression"
     ;;
+  sweep)
+    NB="phase3_unstructured_sweep.ipynb"
+    META="kernel-metadata-sweep.json"
+    SLUG="waterbirds-unstructured-sweep"
+    ;;
   *)
-    echo "Usage: $0 [phase1|phase3]"
+    echo "Usage: $0 [phase1|phase3|sweep]"
     exit 1
     ;;
 esac
