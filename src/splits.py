@@ -45,13 +45,18 @@ def load_val_split(path="results/val_split.json"):
     return data["val_a"], data["val_b"]
 
 
-def get_or_create_val_split(groups, path="results/val_split.json", seed=123):
+def get_or_create_val_split(groups, path="results/val_split.json", seed=123, strict=False):
     """Load existing val_split.json if present and matching length, else create it."""
     if os.path.isfile(path):
         with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
         if data.get("n_val") == len(groups):
-            return data["val_a"], data["val_b"]
+            a, b = data["val_a"], data["val_b"]
+            if a and b and sorted(a + b) == list(range(len(groups))):
+                return a, b
+            raise ValueError(f"Validation split does not partition the dataset: {path}")
+    if strict:
+        raise ValueError(f"Frozen validation split is missing or has the wrong dataset size: {path}")
     return save_val_split(groups, path=path, seed=seed)
 
 

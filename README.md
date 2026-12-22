@@ -64,6 +64,91 @@ python -m src.prepare_data --data_root /path/to/waterbird_complete95_forest2wate
 Expected train group counts: 3498 / 184 / 56 / 1057 (val 467/466/133/133,
 test 2255/2255/642/642).
 
+## Journal pilot
+
+The [active journal roadmap](JOURNAL_ROADMAP.md) sets the experimental order and
+the [submission review](JOURNAL_IMPROVEMENTS_REVIEW.md) records the results to date.
+Run all study training and benchmarks through **Kaggle GPU notebooks**. The
+[Waterbirds recovery study](notebooks/journal_01_waterbirds_recovery_kaggle.ipynb)
+and the [distillation controls study](notebooks/journal_02_waterbirds_recovery_controls_kaggle.ipynb)
+are complete, along with the [matched Waterbirds and tuned DFR study](notebooks/journal_04_waterbirds_matched_dfr_kaggle.ipynb).
+The [CelebA notebook](notebooks/journal_03_celeba_classifier_replication_kaggle.ipynb)
+provides a development baseline and now accepts an attached Kaggle dataset.
+The revised replication needs the matched dense recovery control, tuned classifiers,
+and cached embeddings in the roadmap.
+
+For Study 01 reproduction, use the original notebook.
+Import it on Kaggle and enable the GPU accelerator and Internet. It can download
+the saved Phase 3 checkpoints, frozen validation split, and shared files from a
+pinned GitHub commit. It fetches Waterbirds images from a pinned dataset mirror
+if no matching Kaggle input is attached. It contains the current experiment
+source snapshot, runs the three existing seeds, and saves
+`journal_study_01.zip` with metrics, paired predictions, a run manifest, and logs.
+The primary validation comparison is ISGP versus minimax Taylor under identical
+Group-DRO recovery and DFR fitting. The test split is reserved for the finalized
+protocol. The following command is the notebook runner's CLI entry point:
+
+```bash
+python -m src.journal_pilot --data_root data/waterbirds --val_split_path results/phase3/val_split.json --results_csv results/journal/waterbirds_pilot.csv
+```
+
+The pilot compares L1, pooled Taylor, group-minimax Taylor, and balanced-probe
+Taylor with and without a background-probe penalty. The score uses Taylor
+importance from the gradient of each mean calibration objective. The background
+direction is orthogonalized against the task-probe direction in the original
+feature coordinates. Orthogonalization is a modeling choice whose value the
+penalty ablation tests. Matched recovery arms include ordinary and balanced
+BatchNorm (equal calibration sizes), Group-DRO, logit distillation, and projected
+distillation with a training-only scalar projection from student features.
+
+The runner uses `val_b` for fixed-regularization probe fitting and `val_a` for
+pilot evaluation. It writes per-group accuracy, parameter counts, and convolution
+and linear MACs for a preprocessed 224 × 224 input, and prints
+the run configuration and training calibration indices. Save stdout with the CSV
+to reproduce the run. `--validation_per_group`, `--recovery_samples`, and smaller
+`--epochs` can check the pipeline quickly. Use complete validation halves and
+the same training budget across arms for research comparisons. Each run requires
+a new CSV path.
+
+### CelebA replication
+
+The Kaggle notebook uses KaggleHub to attach version 2 of [CelebFaces Attributes (CelebA) Dataset](https://www.kaggle.com/datasets/jessicali9530/celeba-dataset)
+by Jessica Li if no compatible input is already mounted. The notebook checks the image IDs,
+`Blond_Hair` and `Male` labels, and partition assignments against a fingerprint of
+the official task metadata. This skips the Google Drive download. Keep the data
+in your research environment under the official agreement. [CelebA terms](https://mmlab.ie.cuhk.edu.hk/projects/CelebA.html)
+
+Use the [official aligned and cropped images, attributes, and partitions](https://mmlab.ie.cuhk.edu.hk/projects/CelebA.html).
+Place `img_align_celeba/`, `list_attr_celeba.txt`, and `list_eval_partition.txt`
+under `data/celeba/`. The loader predicts `Blond_Hair` and forms four groups using
+the dataset's `Male` attribute. Keep the files in your research environment
+under the source agreement. Share the official download link alongside your code.
+
+```bash
+python -m src.train_gdro --dataset celeba --data_root data/celeba --seeds 0 1 2 --augment --train_only
+python -m src.journal_pilot --dataset celeba --data_root data/celeba --ckpt_dir checkpoints/celeba --val_split_path results/celeba_val_split.json --augment --results_csv results/journal/celeba_pilot.csv
+```
+
+Training creates a separate frozen CelebA validation split and saves checkpoints
+under `checkpoints/celeba`. `--train_only` reserves the held-out test evaluation
+for the finalized protocol. The ERM trainer also accepts `--dataset celeba` and
+`--augment`.
+
+For the backbone replication, pass `--architecture mobilenet_v3_large` to both
+commands and use `--ckpt_dir checkpoints/celeba/mobilenet_v3_large` for the pilot.
+Compare pruning criteria within each architecture at matched parameter and MAC budgets.
+
+### Folded ONNX DFR
+
+```bash
+python -m src.fold_dfr --source checkpoints/dfr_benchmark/gdro_int8_dfr_seed0.onnx --data_root data/waterbirds --out_dir checkpoints/dfr_folded --results_csv results/journal/dfr_folded_seed0.csv
+```
+
+This compares the original FP64 head, an FP32 affine-folded multi-head
+ensemble, and an approximate mean-logit single head. The CSV records validation
+WGA, worst-group ECE with 10 equal-width confidence bins, prediction changes,
+artifact size, and interleaved one-thread latency.
+
 ## Run (local)
 ```
 pip install -r requirements.txt

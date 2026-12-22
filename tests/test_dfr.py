@@ -9,6 +9,7 @@ from onnx import TensorProto, helper
 
 from src.benchmark_dfr import package_dfr
 from src.dfr import dfr_probabilities, fit_dfr_heads, fit_dfr_once, run_dfr_cli, run_dfr_eval
+from src.fold_dfr import fold_packaged_dfr
 from src.metrics import summarize
 from src.prune import apply_structured_pruning, save_structured_ckpt
 from src.quantize_ort import make_ort_session
@@ -78,6 +79,14 @@ def test_packaged_dfr_matches_sklearn_probabilities(tmp_path):
         probs = session.run(None, {"x": batch})[0]
         np.testing.assert_allclose(probs, expected[:len(batch)], atol=1e-6)
         np.testing.assert_array_equal(probs.argmax(1), expected[:len(batch)].argmax(1))
+
+    folded = tmp_path / "folded.onnx"
+    fold_packaged_dfr(artifact, folded)
+    graph = onnx.load(folded).graph
+    assert all(t.data_type != TensorProto.DOUBLE for t in graph.initializer)
+    assert all(n.op_type != "Cast" for n in graph.node)
+    got = make_ort_session(str(folded)).run(None, {"x": features})[0]
+    np.testing.assert_allclose(got, expected, atol=1e-6)
 
 
 def test_run_dfr_cli_supports_structured_and_structured_int8(tmp_path):

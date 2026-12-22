@@ -1,12 +1,16 @@
-"""Waterbirds loader using the official split in metadata.csv.
+"""Waterbirds and CelebA with official train, validation, and test partitions.
 
-Expected layout (the standard Sagawa et al. release):
+Waterbirds layout (the standard Sagawa et al. release):
     <root>/metadata.csv      columns: img_id,img_filename,y,split,place,place_filename
     <root>/<img_filename>    images
 split: 0=train, 1=val, 2=test.
+
+CelebA uses the aligned JPEG directory, list_attr_celeba.txt, and
+list_eval_partition.txt from the official download.
 """
 import os
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -28,6 +32,15 @@ def get_transform():
     return T.Compose([
         T.Resize((224, 224)),
         T.ToTensor(),
+        T.Normalize(MEAN, STD),
+    ])
+
+
+def get_train_transform(augment):
+    if not augment:
+        return None
+    return T.Compose([
+        T.RandomResizedCrop(224), T.RandomHorizontalFlip(), T.ToTensor(),
         T.Normalize(MEAN, STD),
     ])
 
@@ -69,12 +82,54 @@ class Waterbirds(Dataset):
         return self.transform(img), int(self.y[i]), int(self.group[i])
 
 
+class CelebA(Dataset):
+    """Official partitions and the standard Blond_Hair × Male Group-DRO groups."""
+
+    def __init__(self, root, split, transform=None, cache=False):
+        if cache:
+            raise ValueError("RAM caching is only supported for Waterbirds")
+        root = Path(root)
+        if not (root / "list_attr_celeba.txt").is_file() and (root / "celeba").is_dir():
+            root = root / "celeba"
+        self.image_dir = root / "img_align_celeba"
+        if not self.image_dir.is_dir():
+            raise FileNotFoundError(f"Extract the official CelebA image archive into {root}")
+        partitions = pd.read_csv(root / "list_eval_partition.txt", sep=r"\s+",
+                                 names=["image", "split"], index_col="image")
+        attrs = pd.read_csv(root / "list_attr_celeba.txt", sep=r"\s+", skiprows=1,
+                            index_col=0)
+        self.files = partitions.index[partitions["split"] == SPLITS[split]].tolist()
+        labels = attrs.loc[self.files, ["Blond_Hair", "Male"]].to_numpy()
+        if not self.files or not np.isin(labels, [-1, 1]).all():
+            raise ValueError(f"Invalid CelebA labels or empty {split} partition in {root}")
+        self.y, self.place = ((labels + 1) // 2).T
+        self.group = make_group(self.y, self.place)
+        self.transform = transform or get_transform()
+
+    def __len__(self):
+        return len(self.files)
+
+    def __getitem__(self, i):
+        with Image.open(self.image_dir / self.files[i]) as img:
+            x = self.transform(img.convert("RGB"))
+        return x, int(self.y[i]), int(self.group[i])
+
+
+DATASETS = {"waterbirds": Waterbirds, "celeba": CelebA}
+
+
 def group_counts(ds):
     return {g: int((ds.group == g).sum()) for g in range(4)}
 
 
-def get_loaders(root, batch_size=64, num_workers=2, seed=0, val_split_path="results/val_split.json",
-                cache=False):
+def get_loaders(root, batch_size=64, num_workers=2, seed=0, val_split_path=None,
+                cache=False, dataset="waterbirds", augment=False, strict_split=False):
+    if cache and augment:
+        raise ValueError("RAM caching requires deterministic preprocessing")
+    if val_split_path is None:
+        val_split_path = ("results/val_split.json" if dataset == "waterbirds"
+                          else f"results/{dataset}_val_split.json")
+    dataset_type = DATASETS[dataset]
     g = torch.Generator().manual_seed(seed)
     if cache:
         num_workers = 0
@@ -83,12 +138,13 @@ def get_loaders(root, batch_size=64, num_workers=2, seed=0, val_split_path="resu
         ds, batch_size=batch_size, shuffle=shuffle,
         num_workers=num_workers, pin_memory=pin,
         generator=g if shuffle else None)
-    val_ds = Waterbirds(root, "val", cache=cache)
-    va_idx, vb_idx = get_or_create_val_split(val_ds.group, path=val_split_path)
+    val_ds = dataset_type(root, "val", cache=cache)
+    va_idx, vb_idx = get_or_create_val_split(val_ds.group, path=val_split_path, strict=strict_split)
     return {
-        "train": mk(Waterbirds(root, "train", cache=cache), True),
+        "train": mk(dataset_type(root, "train", transform=get_train_transform(augment),
+                                 cache=cache), True),
         "val": mk(val_ds, False),
         "val_a": mk(Subset(val_ds, va_idx), False),
         "val_b": mk(Subset(val_ds, vb_idx), False),
-        "test": mk(Waterbirds(root, "test", cache=cache), False),
+        "test": mk(dataset_type(root, "test", cache=cache), False),
     }

@@ -61,7 +61,7 @@ HF_REPO = "grodino/waterbirds"  # 1:1 conversion of the official tarball (see it
 HF_SPLITS = {"train": 0, "validation": 1, "test": 2}
 
 
-def download_hf(dest):
+def download_hf(dest, revision="main"):
     """Download the Hugging Face parquet mirror and unpack it into the official
     layout: <dest>/waterbirds/{train,val,test}/<n>.jpg + metadata.csv.
     Image bytes are written as-is (no re-encoding)."""
@@ -77,7 +77,7 @@ def download_hf(dest):
         fname = f"{hf_split}-00000-of-00001.parquet"
         local = os.path.join(dest, fname)
         if not os.path.exists(local):
-            url = f"https://huggingface.co/datasets/{HF_REPO}/resolve/main/data/{fname}"
+            url = f"https://huggingface.co/datasets/{HF_REPO}/resolve/{revision}/data/{fname}"
             print(f"Downloading {url}")
             urllib.request.urlretrieve(url, local + ".part")
             os.replace(local + ".part", local)

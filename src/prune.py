@@ -32,6 +32,7 @@ from .data import get_loaders
 from .evaluate import evaluate_and_log, predict
 from .metrics import summarize
 from .train_gdro import build_balanced_train_loader, gdro_step
+from .train_erm import classifier_layer
 
 
 def build_resnet18_fp32(ckpt_path: str, device: str = "cpu"):
@@ -189,7 +190,8 @@ def apply_structured_pruning(model: nn.Module, sparsity: float,
                              example_input: torch.Tensor,
                              criterion: str = "l1",
                              train_ds=None, device: str = "cpu",
-                             max_per_group: int = 64, seed: int = 0) -> nn.Module:
+                             max_per_group: int = 64, seed: int = 0,
+                             importance_factory=None) -> nn.Module:
     """Remove the least-important output channels using L1 or group-aware Taylor importance."""
     try:
         import torch_pruning as tp
@@ -200,7 +202,9 @@ def apply_structured_pruning(model: nn.Module, sparsity: float,
     m = copy.deepcopy(model).cpu().eval()
     ex = example_input.cpu()
 
-    if criterion == "l1":
+    if importance_factory is not None:
+        imp = importance_factory(m)
+    elif criterion == "l1":
         imp = tp.importance.MagnitudeImportance(p=1)
     else:
         if train_ds is None:
@@ -215,10 +219,11 @@ def apply_structured_pruning(model: nn.Module, sparsity: float,
         example_inputs=ex,
         importance=imp,
         pruning_ratio=sparsity,
-        ignored_layers=[m.fc],
+        ignored_layers=[classifier_layer(m)],
         iterative_steps=1,
     )
-    pruner.step()
+    with torch.no_grad():
+        pruner.step()
     m.zero_grad(set_to_none=True)
     n_params = sum(p.numel() for p in m.parameters())
     with torch.no_grad():
