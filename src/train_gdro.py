@@ -50,9 +50,10 @@ def gdro_step(model, x, y, g, q, eta, C, counts, opt, auxiliary_loss=None):
     """Perform one Group-DRO optimization step and return updated group weights q."""
     logits = model(x)
     losses = F.cross_entropy(logits, y, reduction="none")
-    gl = torch.zeros(4, device=x.device)
-    present = torch.zeros(4, dtype=torch.bool, device=x.device)
-    for k in range(4):
+    groups = q.numel()
+    gl = torch.zeros(groups, device=x.device)
+    present = torch.zeros(groups, dtype=torch.bool, device=x.device)
+    for k in range(groups):
         m = g == k
         if m.any():
             adj = (C / (counts[k] ** 0.5)) if C > 0 else 0.0

@@ -61,19 +61,21 @@ HF_REPO = "grodino/waterbirds"  # 1:1 conversion of the official tarball (see it
 HF_SPLITS = {"train": 0, "validation": 1, "test": 2}
 
 
-def download_hf(dest, revision="main"):
+def download_hf(dest, revision="main", include_test=True):
     """Download the Hugging Face parquet mirror and unpack it into the official
     layout: <dest>/waterbirds/{train,val,test}/<n>.jpg + metadata.csv.
     Image bytes are written as-is (no re-encoding)."""
     import pyarrow.parquet as pq
 
-    root = os.path.join(dest, "waterbirds")
+    root = os.path.join(dest, "waterbirds" if include_test else "waterbirds_development")
     if os.path.isfile(os.path.join(root, "metadata.csv")):
         print("Already unpacked:", root)
         return root
     os.makedirs(root, exist_ok=True)
     rows = []
     for hf_split, split_id in HF_SPLITS.items():
+        if split_id == 2 and not include_test:
+            continue
         fname = f"{hf_split}-00000-of-00001.parquet"
         local = os.path.join(dest, fname)
         if not os.path.exists(local):

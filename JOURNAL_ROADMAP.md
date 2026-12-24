@@ -4,7 +4,7 @@
 
 **Working title.** *When Does Last-Layer Retraining Hurt Group Robustness? A Study of Structured Pruning and Classifier Recovery*
 
-The area-chair review recommends expanding the study before submission. Start by testing whether the result survives a strong Deep Feature Reweighting (DFR) baseline and a dense control given the same recovery budget. Then investigate the mechanism, replicate the key comparison, and evaluate a practical classifier recovery strategy. This is the active experimental roadmap. [Evidence and experimental history](JOURNAL_IMPROVEMENTS_REVIEW.md)
+The area-chair review recommends expanding the study before submission. This roadmap summarizes the experimental sequence. Use the research implementation plan for run specifications and decisions. [Implementation plan](JOURNAL_RESEARCH_IMPLEMENTATION_PLAN.md) · [Evidence and experimental history](JOURNAL_IMPROVEMENTS_REVIEW.md)
 
 ## Evidence we have
 
@@ -15,7 +15,7 @@ The area-chair review recommends expanding the study before submission. Start by
 | In Study 01, the dense teacher improved from 75.76% to 81.66% with fixed-C DFR on the same validation protocol. The dense teacher did not receive the extra fine-tuning used by the pruned arm. Historical dense test results also used a different DFR protocol. | Add a dense arm with the same extra recovery training as the pruned arm. The observed contrast motivates the interaction test. Its size cannot be attributed to pruning from the existing comparison. |
 | Study 02 matched all 12 repeated controls exactly. ISGP did not outperform minimax Taylor in the primary comparison. Projected distillation gained 0.73 pp over plain Group-DRO recovery with the native classifier, with an interval spanning zero. | Count the repeated controls as reproducibility, keep the ISGP result for the appendix, and retain distillation as a secondary control. |
 
-The verified Kaggle archives cover the three-seed Waterbirds studies. Study 04 measured a −4.89 pp matched interaction with a conditional interval spanning zero. The CelebA development notebook now supports Kaggle's attached CSV dataset after the official image download was throttled. Results remain pending. [Study 01 archive](outputs/journal_study_01.zip) · [Study 02 archive](outputs/journal_study_02.zip) · [Study 04 archive](outputs/journal_study_04.zip) · [Current CelebA notebook](notebooks/journal_03_celeba_classifier_replication_kaggle.ipynb)
+The verified Kaggle archives cover the three-seed Waterbirds and CelebA development studies. Under matched dense and 40% pruned recovery, tuned DFR changed pruned validation WGA by −7.48 pp on Waterbirds and +1.70 pp on CelebA. The mean interactions were −4.89 pp and −2.81 pp, respectively. CelebA's interaction varied in sign across seeds. Study 03 provides the earlier fixed-C CelebA comparison. [Study 03 archive](outputs/journal_study_03.zip) · [Study 04 archive](outputs/journal_study_04.zip) · [Study 05 archive](outputs/journal_study_05.zip)
 
 ## Phase 1 — Matched Waterbirds controls and a stronger DFR baseline
 
@@ -62,6 +62,12 @@ Use $I(40\%,\mathrm{Group\text{-}DRO})$ with tuned DFR as the **primary Waterbir
 
 ## Phase 2 — Measure severity and distinguish explanations
 
+**Waterbirds factorial complete.** Study 06 used five fresh fixed-epoch parents and eight matched recovery configurations per parent. The primary tuned DFR interaction was +3.25 pp, with a seed-and-example 95% interval of −13.49 to +18.57 pp. The next step is to diagnose how the refit shifts errors between groups and when intercept changes explain those shifts. Use the saved Waterbirds caches for both development cohorts and keep historical and fresh parents separate in the analysis. [Study 06 results](JOURNAL_IMPROVEMENTS_REVIEW.md#waterbirds-pruning-and-recovery-factorial)
+
+**Initial mechanism analysis complete.** Study 07 verified both saved Waterbirds cohorts. Threshold tuning gained 11.18 pp in WGA on the fixed-epoch pruned models. Full refitting added an estimated 4.24 pp, with an interval that spans zero. The next diagnostic is to compare paired label and background probes on the same dense and pruned embeddings. [Study 07 results](JOURNAL_IMPROVEMENTS_REVIEW.md#waterbirds-threshold-and-classifier-direction-diagnostics)
+
+**Representation probes complete.** Study 08 found a −14.68 pp change in historical bird-type probe WGA and a +1.27 pp change with wide uncertainty in the fresh fixed-epoch cohort. [Study 08 results](JOURNAL_IMPROVEMENTS_REVIEW.md#waterbirds-representation-probes)
+
 - Extend the primary L1 matrix to **0%, 20%, 40%, and 60%** structured pruning under both recovery regimes. Evaluate checkpoints immediately before pruning, after pruning with BatchNorm recalibration, and after full recovery to locate when the head effect changes. Record actual parameters and MACs. Plot the refit effect against retained MACs or pruning severity, with separate curves for the two recovery regimes. Add intermediate levels only if the transition warrants them.
 - Include random structured pruning and a Taylor baseline at selected severities. Add a naturally narrow dense ResNet matched as closely as possible to the 40% pruned model on parameters and MACs. Report any difference in initialization or pretraining. Use unstructured pruning and static INT8 at selected comparable operating points as compression-type controls. A group-aware pruning comparison such as a structured FairGRAPE adaptation is optional. Identify adaptations accurately.
 - Use **at least five independently trained parent seeds** for central comparisons. Target eight to ten for the primary Waterbirds contrast if the compute budget permits. Pair all arms through the same parents. Repeated DFR draws and exactly reproduced controls do not add independent training seeds.
@@ -86,7 +92,13 @@ A strong native linear head demonstrates that the frozen features support its ob
 | **SpuCo Animals** | Targeted third-dataset replication on a multiclass shortcut benchmark. Verify official groups and split rules, extend classifier and sampling code to the supported class and group counts, and carry forward only the decisive comparisons. [SpuCo](https://arxiv.org/abs/2306.11957) |
 | **Second backbone family** | Run a focused replication on the same Waterbirds split after the core comparison. MobileViTv3 is the planned hybrid candidate, subject to a pruning and budget-compatibility check. MobileNetV3 is an available efficient CNN baseline. ResNet-50 can answer a separate depth and capacity question if needed. |
 
-If CelebA Notebook 03 has already run, preserve its output as development evidence. Its dense teacher, L1 recovery, and fixed-C DFR comparisons provide continuity with the first studies. The revised replication needs an equally recovered dense control, tuned heads, and cached embeddings. If Notebook 03 has yet to start, incorporate those additions before spending its full training budget. Prepare **one next Kaggle notebook at a time**. Keep held-out tests out of the development runs.
+The matched CelebA comparison is complete. The original Study 09 verified MobileViTv3-XS physical pruning and a 21.60% reduction in counted convolution/linear MACs. The original parent-training schedule collapsed, and the diagnosis localized the failure before pruning. Prepare **one Kaggle notebook at a time**. Keep held-out tests out of development runs. [Study 09 diagnosis](JOURNAL_IMPROVEMENTS_REVIEW.md#mobilevitv3-xs-waterbirds-pilot)
+
+**MobileViTv3 repair complete.** All five seeds passed the training and recovery checks. With tuned DFR, worst-group accuracy changed by +4.54 pp dense and +1.62 pp pruned. The estimated interaction was −2.92 pp, with a seed-and-image interval spanning zero. [Repaired Study 09 results](JOURNAL_IMPROVEMENTS_REVIEW.md#repaired-mobilevitv3-training-baseline)
+
+**Training-duration check complete.** All five 60-epoch seeds passed. The longer schedule gave lower average worst-group accuracy under the matched comparison. The effect on the pruning/refit interaction remains uncertain. The next planned replication is SpuCo Animals. [Verified duration results](JOURNAL_IMPROVEMENTS_REVIEW.md#mobilevitv3-parent-training-duration-sensitivity)
+
+**Next run.** Use [Study 11 on Kaggle GPU](notebooks/journal_11_spuco_animals_kaggle.ipynb) for SpuCo Animals. It verifies the official data, compares matched dense and pruned ResNet-18 through five training seeds, and reserves the official test set. Return `journal_study_11_spuco.zip` or the partial/diagnostic archive.
 
 ## Phase 4 — Evaluate recovery choices and finish the paper
 
@@ -105,4 +117,4 @@ If CelebA Notebook 03 has already run, preserve its output as development eviden
 - [ ] Independent training seeds, paired uncertainty, and the frozen test protocol are documented.
 - [ ] The paper identifies when retaining, replacing, or adapting the classifier is useful and reports the deployment trade-offs.
 
-These are project evidence targets drawn from the review. Use the completed Waterbirds caches for mechanism analysis. The fixed CelebA notebook can provide a cross-dataset development baseline while the stronger replication protocol is prepared.
+These are project evidence targets drawn from the review. Use the completed Waterbirds caches for mechanism analysis and Study 05 to guide the matching CelebA group diagnostics.

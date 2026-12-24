@@ -66,16 +66,54 @@ test 2255/2255/642/642).
 
 ## Journal pilot
 
-The [active journal roadmap](JOURNAL_ROADMAP.md) sets the experimental order and
+The [research implementation plan](JOURNAL_RESEARCH_IMPLEMENTATION_PLAN.md) specifies the studies,
+the [journal roadmap](JOURNAL_ROADMAP.md) summarizes the experimental order, and
 the [submission review](JOURNAL_IMPROVEMENTS_REVIEW.md) records the results to date.
 Run all study training and benchmarks through **Kaggle GPU notebooks**. The
 [Waterbirds recovery study](notebooks/journal_01_waterbirds_recovery_kaggle.ipynb)
 and the [distillation controls study](notebooks/journal_02_waterbirds_recovery_controls_kaggle.ipynb)
 are complete, along with the [matched Waterbirds and tuned DFR study](notebooks/journal_04_waterbirds_matched_dfr_kaggle.ipynb).
-The [CelebA notebook](notebooks/journal_03_celeba_classifier_replication_kaggle.ipynb)
-provides a development baseline and now accepts an attached Kaggle dataset.
-The revised replication needs the matched dense recovery control, tuned classifiers,
-and cached embeddings in the roadmap.
+The [CelebA development study](notebooks/journal_03_celeba_classifier_replication_kaggle.ipynb)
+and the [matched CelebA follow-up](notebooks/journal_05_celeba_matched_dfr_kaggle.ipynb)
+are complete. To reproduce the matched follow-up, attach the private Study 03
+notebook output to reuse its teachers and return
+`journal_study_05.zip`. If CelebA is absent from the mounted inputs, Study 05
+downloads the version 2 ZIP directly from Kaggle's public dataset endpoint and
+verifies the task metadata before training. It uses Kaggle temporary storage
+for the download and extracted images.
+
+The [Waterbirds factorial](notebooks/journal_06_waterbirds_factorial_kaggle.ipynb)
+is complete. It used five fresh parent seeds and tested four pruning levels with
+matched ERM and Group-DRO recovery. The next phase uses its saved diagnostic
+outputs and private feature caches. [Verified results](JOURNAL_IMPROVEMENTS_REVIEW.md#waterbirds-pruning-and-recovery-factorial)
+
+The [Waterbirds classifier mechanism study](notebooks/journal_07_waterbirds_mechanisms_kaggle.ipynb)
+is complete for both cohorts. To reproduce it on Kaggle CPU, attach the saved
+private Study 04 and Study 06 outputs. If the historical output becomes
+unavailable, use the [Study 04 cache recovery notebook](notebooks/journal_04_waterbirds_cache_recovery_kaggle.ipynb).
+[Verified Study 07 results](JOURNAL_IMPROVEMENTS_REVIEW.md#waterbirds-threshold-and-classifier-direction-diagnostics)
+
+The [Waterbirds representation probe study](notebooks/journal_08_waterbirds_representation_probes_kaggle.ipynb)
+is complete. To reproduce it, use Kaggle CPU and the same Study 04 and Study 06
+inputs. [Verified Study 08 results](JOURNAL_IMPROVEMENTS_REVIEW.md#waterbirds-representation-probes)
+
+The [MobileViTv3-XS Waterbirds pilot](notebooks/journal_09_mobilevitv3_waterbirds_kaggle.ipynb)
+verified physical pruning on Kaggle GPU. Its retained heads collapsed to a single
+predicted class. Preserve the saved parents and recovered models for diagnosis.
+[Verified Study 09 results](JOURNAL_IMPROVEMENTS_REVIEW.md#mobilevitv3-xs-waterbirds-pilot)
+
+The [Study 09 repair](notebooks/journal_09_mobilevitv3_waterbirds_kaggle.ipynb)
+completed on Kaggle GPU. The lower parent weight decay resolved the one-class
+collapse across all five seeds at the original 30-epoch budget.
+[Verified repaired results](JOURNAL_IMPROVEMENTS_REVIEW.md#repaired-mobilevitv3-training-baseline)
+
+The 60-epoch duration check is complete. To reproduce, use the same Study 09
+notebook in `duration` mode on Kaggle T4 with Internet. It embeds the 30-epoch
+reference. [Verified duration results](JOURNAL_IMPROVEMENTS_REVIEW.md#mobilevitv3-parent-training-duration-sensitivity)
+
+Run the [Study 11 SpuCo Animals notebook](notebooks/journal_11_spuco_animals_kaggle.ipynb)
+next on Kaggle T4 with Internet. It fetches the official bird and dog archives
+unless both are already attached. Return `journal_study_11_spuco.zip`.
 
 For Study 01 reproduction, use the original notebook.
 Import it on Kaggle and enable the GPU accelerator and Internet. It can download
