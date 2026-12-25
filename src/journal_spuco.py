@@ -94,11 +94,11 @@ def download_archive(url, total, archive, request):
     raise OSError(f"Could not retrieve the official archive {archive.name}. Attach the official files as Kaggle input.")
 
 
-def archive_members(archive, folder):
+def archive_members(archive, folder, splits):
     valid_groups = {(label, background) for source,label,background in GROUPS if source == folder}
     for member in archive:
         path = PurePosixPath(member.name)
-        if len(path.parts) != 5 or path.parts[0] != folder or path.parts[1] not in ("train", "val"):
+        if len(path.parts) != 5 or path.parts[0] != folder or path.parts[1] not in splits:
             continue
         if (not member.isfile() or ".." in path.parts or tuple(path.parts[2:4]) not in valid_groups
                 or path.suffix.lower() not in (".jpg", ".jpeg", ".png", ".webp", ".bmp")):
@@ -106,15 +106,16 @@ def archive_members(archive, folder):
         yield member
 
 
-def extract_development(archive, root, folder):
-    # Tar filtering and the exact split/group allowlist keep the test images out of this run.
+def extract_development(archive, root, folder, splits=("train", "val")):
     with tarfile.open(archive, "r|gz") as source:
-        source.extractall(root, members=archive_members(source, folder), filter="data")
+        source.extractall(root, members=archive_members(source, folder, splits), filter="data")
 
 
-def manifest(root):
+def manifest(root, splits=("train", "val")):
     rows = []
-    for split, majority, minority in (("train", 10000, 500), ("val", 500, 25)):
+    for split, majority, minority in (("train", 10000, 500), ("val", 500, 25), ("test", 500, 500)):
+        if split not in splits:
+            continue
         for group, (folder, label, back) in enumerate(GROUPS):
             relative = Path(folder) / split / label / back
             files = sorted(p for p in (root / relative).iterdir() if p.is_file()

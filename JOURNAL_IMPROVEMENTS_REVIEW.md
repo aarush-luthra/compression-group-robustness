@@ -236,3 +236,16 @@ All five 60-epoch seeds passed the parent and recovery checks. The audit verifie
 | Pruned | 65.59% | 67.20% | 60.61% | 66.68% |
 
 The mean 60-epoch WGA was lower in all four head-by-pruning cells. The pruning/refit interaction was −2.92 pp at 30 epochs and −1.50 pp at 60 epochs. The paired change was +1.42 pp, with a 95% seed-and-image interval of −13.40 to +12.58 pp. The duration comparison remains imprecise. Keep the planned 30-epoch architecture comparison as primary and report the 60-epoch run as a sensitivity check. The official test split was reserved throughout.
+
+## SpuCo Animals multiclass replication
+
+Study 11 completed all ten matched arms across five ResNet-18 seeds. The audit verified 32 file checksums, the official train and validation group counts, every logged fitting fold and balanced draw, the within-seed parent and recovery schedule records, 31,560 predictions, and all paired intervals. The official test split was reserved. Physical pruning removed **64.11% of parameters** and **62.92% of counted convolution and linear MACs**. [Study 11 archive](outputs/journal_study_11_spuco.zip)
+
+| SpuCo Animals Group-DRO recovery | Retained WGA | Tuned multiclass DFR WGA | DFR effect |
+| --- | ---: | ---: | ---: |
+| Dense | 72.31% | 74.62% | +2.31 pp |
+| 40% L1 channel pruning | 58.46% | 47.69% | −10.77 pp |
+
+The paired pruning/refit interaction was **−13.08 pp** with a 95% seed-and-image interval of **−41.54 to +12.31 pp**. Four seeds had negative interactions and one had zero. The validation score split has 13 examples in each minority group, which limits resolution of WGA in the development run. The intercept-only head scored 60.00% after pruning versus 58.46% for the retained head, an exploratory contrast. SpuCo extends the comparison to four classes and eight groups. Combined with Waterbirds and CelebA, the evidence supports reporting that refit outcomes vary across settings and leaves the pruning-specific effect unresolved.
+
+The next phase is to freeze the held-out evaluation and classifier policy across the completed development comparisons. Carry forward paired dense/pruned results and report uncertainty across seeds and examples. Keep the official tests reserved until the protocol is written.

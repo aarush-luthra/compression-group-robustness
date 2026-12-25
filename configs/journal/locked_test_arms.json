@@ -1,0 +1,1210 @@
+{
+  "version": 1,
+  "status": "development_choices_frozen_private_inputs_pending",
+  "selection": {
+    "candidate_order": [
+      "native",
+      "intercept_only",
+      "tuned_dfr"
+    ],
+    "tie_tolerance": 1e-12,
+    "policy_metrics": {
+      "development_wga": "wga",
+      "development_overall": "overall"
+    }
+  },
+  "experiments": {
+    "waterbirds_resnet18": {
+      "development_archive": "journal_study_06.zip",
+      "archive_sha256": "9f17202eb7af2a51b967581035981424727698bbd446502b59878ab657e7fa11",
+      "private_root": "journal_study_06_private",
+      "fitting_split_sha256": "6251054746d2a735c6905d02f36e376ccfc3717c81715031a320b0be10c40c8d",
+      "checkpoint_hash_source": "audited_archive",
+      "head_hash_source": "audited_archive",
+      "arms": [
+        {
+          "seed": 3,
+          "pruning_pct": 0,
+          "private_arm_path": "seed3/jobs/seed3_00_gdro",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": "d27620acb5bfff4674383f2d2212271f62e63d61e7800bc71b3b0df526245122",
+          "head_file": "head_fitting.json",
+          "head_sha256": "fe13d54a5404baa89099eb6bd04d747649a64be78daf8de54c354132b32714f4",
+          "parent_sha256": "f63e9fec36f269e1d9036a0d7398a0c42cec9b7bb11f463c5d6ac2344fc2c435",
+          "schedule_sha256": "9b51ea5b6467fc4dce809ee9879ad4e939a735de9f5354be6526e54b7f811952",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.5151515151515151,
+              "overall": 0.7595993322203672
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.5793991416309013,
+              "overall": 0.7395659432387313
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20",
+              "wga": 0.6818181818181818,
+              "overall": 0.7545909849749582
+            }
+          },
+          "selected": {
+            "development_wga": "tuned_dfr",
+            "development_overall": "native"
+          }
+        },
+        {
+          "seed": 3,
+          "pruning_pct": 40,
+          "private_arm_path": "seed3/jobs/seed3_40_gdro",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": "7b696ea37ae250c66c2e23ecce0f5802ce63888e2dc4aedc5c3dbae7b73155bb",
+          "head_file": "head_fitting.json",
+          "head_sha256": "cd2b94de74aa57db35e708392c5a3973f3914fae03057776f93dcf875a01c356",
+          "parent_sha256": "f63e9fec36f269e1d9036a0d7398a0c42cec9b7bb11f463c5d6ac2344fc2c435",
+          "schedule_sha256": "9b51ea5b6467fc4dce809ee9879ad4e939a735de9f5354be6526e54b7f811952",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.5064377682403434,
+              "overall": 0.7061769616026711
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.6363636363636364,
+              "overall": 0.7712854757929883
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20",
+              "wga": 0.7510729613733905,
+              "overall": 0.7746243739565943
+            }
+          },
+          "selected": {
+            "development_wga": "tuned_dfr",
+            "development_overall": "tuned_dfr"
+          }
+        },
+        {
+          "seed": 4,
+          "pruning_pct": 0,
+          "private_arm_path": "seed4/jobs/seed4_00_gdro",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": "f46da3a2060cc5072624ccb077fa4db2db7abd168959a3593a822ee7116ce66a",
+          "head_file": "head_fitting.json",
+          "head_sha256": "4f6eacb4a1126c7a195a360b4a3302f923fd93e5619e2a6dd0d4e0006498cb8f",
+          "parent_sha256": "23d82a59d448d78022f8aaedf8ce008af545662184b042d1a0c9ac92de27f333",
+          "schedule_sha256": "a7f4dd9ae6fd8f171c120b94ac7c16412d0a38e666718d6e6a746ac3eda37689",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.6566523605150214,
+              "overall": 0.7529215358931552
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.6652360515021459,
+              "overall": 0.7545909849749582
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20",
+              "wga": 0.7272727272727273,
+              "overall": 0.7829716193656093
+            }
+          },
+          "selected": {
+            "development_wga": "tuned_dfr",
+            "development_overall": "tuned_dfr"
+          }
+        },
+        {
+          "seed": 4,
+          "pruning_pct": 40,
+          "private_arm_path": "seed4/jobs/seed4_40_gdro",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": "99827827cca2620b6a16eab89cf4dcb70f560e37879def1c1732480dceb9b446",
+          "head_file": "head_fitting.json",
+          "head_sha256": "5c49f2798567ec9ab630e98dc0ce58f831561155213de5c0163e81cc8cc9ab48",
+          "parent_sha256": "23d82a59d448d78022f8aaedf8ce008af545662184b042d1a0c9ac92de27f333",
+          "schedule_sha256": "a7f4dd9ae6fd8f171c120b94ac7c16412d0a38e666718d6e6a746ac3eda37689",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.5665236051502146,
+              "overall": 0.654424040066778
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.6909871244635193,
+              "overall": 0.7429048414023373
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20",
+              "wga": 0.6866952789699571,
+              "overall": 0.7429048414023373
+            }
+          },
+          "selected": {
+            "development_wga": "intercept_only",
+            "development_overall": "intercept_only"
+          }
+        },
+        {
+          "seed": 5,
+          "pruning_pct": 0,
+          "private_arm_path": "seed5/jobs/seed5_00_gdro",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": "213101011d01dac9648ac5ab316d80448c3130081f399474c4bedbb89eeed4b2",
+          "head_file": "head_fitting.json",
+          "head_sha256": "873f8f87eeba30621986497346324ac91eeed988b16c4aa6f61b87d2b8a7b3f4",
+          "parent_sha256": "e09fd4e0444616ad2b0dc0627444ea142dd4954ed599ff91548ab4c850a14681",
+          "schedule_sha256": "16c020a347fe19b0a599b5f531fe13b8b3f31a8fd699c12fdd5f21ca270da836",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.4848484848484848,
+              "overall": 0.8614357262103506
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.6094420600858369,
+              "overall": 0.7178631051752922
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20",
+              "wga": 0.7253218884120172,
+              "overall": 0.7979966611018364
+            }
+          },
+          "selected": {
+            "development_wga": "tuned_dfr",
+            "development_overall": "native"
+          }
+        },
+        {
+          "seed": 5,
+          "pruning_pct": 40,
+          "private_arm_path": "seed5/jobs/seed5_40_gdro",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": "c068a23905be4031724862823e05e864314339b4e45950190baacfe0f8afdf0a",
+          "head_file": "head_fitting.json",
+          "head_sha256": "d3cea5cc8685e2966474824d7d1405c53673cf66685ea22617a6f0169d120004",
+          "parent_sha256": "e09fd4e0444616ad2b0dc0627444ea142dd4954ed599ff91548ab4c850a14681",
+          "schedule_sha256": "16c020a347fe19b0a599b5f531fe13b8b3f31a8fd699c12fdd5f21ca270da836",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.7424242424242424,
+              "overall": 0.8263772954924875
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.6824034334763949,
+              "overall": 0.7679465776293823
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20",
+              "wga": 0.6781115879828327,
+              "overall": 0.7562604340567612
+            }
+          },
+          "selected": {
+            "development_wga": "native",
+            "development_overall": "native"
+          }
+        },
+        {
+          "seed": 6,
+          "pruning_pct": 0,
+          "private_arm_path": "seed6/jobs/seed6_00_gdro",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": "571c001c31808eb33dfe0bfaa17208f3af61abbfb64b74a22dd4f10330461cf0",
+          "head_file": "head_fitting.json",
+          "head_sha256": "2cae3738536e016466b7a0d18a4aa5aa7cf7cff8acfa8ef2bd4b6056a6871424",
+          "parent_sha256": "a5d07e231108d933a2f13c348097db1c451b4db1f218a5760d40679f952e7303",
+          "schedule_sha256": "ab6171dfdcfdbb0b73ad195b5a43de982be057710968aa1f6a0c69b1a5e75fbc",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.6818181818181818,
+              "overall": 0.8247078464106845
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.6094420600858369,
+              "overall": 0.7696160267111853
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20",
+              "wga": 0.6909871244635193,
+              "overall": 0.7979966611018364
+            }
+          },
+          "selected": {
+            "development_wga": "tuned_dfr",
+            "development_overall": "native"
+          }
+        },
+        {
+          "seed": 6,
+          "pruning_pct": 40,
+          "private_arm_path": "seed6/jobs/seed6_40_gdro",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": "5dd6e3b68ee65c3045933d0b5d33103a3c164a9e2bcd83b5270191b96efc4788",
+          "head_file": "head_fitting.json",
+          "head_sha256": "671b72c46d933c1e771d177bbe12abd20e3047d5d633adf24cf6e1f1dc707f47",
+          "parent_sha256": "a5d07e231108d933a2f13c348097db1c451b4db1f218a5760d40679f952e7303",
+          "schedule_sha256": "ab6171dfdcfdbb0b73ad195b5a43de982be057710968aa1f6a0c69b1a5e75fbc",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.4393939393939394,
+              "overall": 0.8397328881469115
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.575107296137339,
+              "overall": 0.7295492487479132
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20",
+              "wga": 0.6824034334763949,
+              "overall": 0.7696160267111853
+            }
+          },
+          "selected": {
+            "development_wga": "tuned_dfr",
+            "development_overall": "native"
+          }
+        },
+        {
+          "seed": 7,
+          "pruning_pct": 0,
+          "private_arm_path": "seed7/jobs/seed7_00_gdro",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": "dd632379eb7aa10b8f60fb8461af8afe0d011bb996c7344da8c07c35257e71f7",
+          "head_file": "head_fitting.json",
+          "head_sha256": "f73d887939a71e650843690cb8d99bf912a7af7f950fdb6bf587085ad5ada8c0",
+          "parent_sha256": "b29c62cf5ce7f9bf659e4bca637fe7a0d98cfbad045e8bb429d49702e199d454",
+          "schedule_sha256": "f145ae8b13be517f2477f5cfdad1cd984391019af266cb8f78751df11bd9c1ed",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.5757575757575758,
+              "overall": 0.8380634390651085
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.7272727272727273,
+              "overall": 0.8247078464106845
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20",
+              "wga": 0.696969696969697,
+              "overall": 0.8063439065108514
+            }
+          },
+          "selected": {
+            "development_wga": "intercept_only",
+            "development_overall": "native"
+          }
+        },
+        {
+          "seed": 7,
+          "pruning_pct": 40,
+          "private_arm_path": "seed7/jobs/seed7_40_gdro",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": "f12f74d46a804e473cf58dffb7e6899f4c9fbe64816d6ac7b4bb46cccb64e120",
+          "head_file": "head_fitting.json",
+          "head_sha256": "6b7a0b6e59f5161545449c2588485aa8c5efafe89be4a4bdc41430ec10c6808d",
+          "parent_sha256": "b29c62cf5ce7f9bf659e4bca637fe7a0d98cfbad045e8bb429d49702e199d454",
+          "schedule_sha256": "f145ae8b13be517f2477f5cfdad1cd984391019af266cb8f78751df11bd9c1ed",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.4696969696969697,
+              "overall": 0.8213689482470785
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.6781115879828327,
+              "overall": 0.7529215358931552
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20",
+              "wga": 0.696969696969697,
+              "overall": 0.7913188647746243
+            }
+          },
+          "selected": {
+            "development_wga": "tuned_dfr",
+            "development_overall": "native"
+          }
+        }
+      ]
+    },
+    "celeba_resnet18": {
+      "development_archive": "journal_study_05.zip",
+      "archive_sha256": "c46950781a355f7016a062d056e3a121487749c437ed0c7d6b7cbb8e66e52f93",
+      "private_root": "journal_study_05_private",
+      "fitting_split_sha256": "987bc6a109055ca250605a4fa203188292cc0c0a06f1796ddb426f12a3041e5e",
+      "checkpoint_hash_source": "audited_archive",
+      "head_hash_source": "private_complete_marker_pending",
+      "arms": [
+        {
+          "seed": 0,
+          "pruning_pct": 0,
+          "private_arm_path": "jobs/seed0_00_gdro",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": "a478cc8e25ab983eba13fd44726bd3dd4b0b8a8c31894666c3a471712d3ec647",
+          "head_file": "head_fitting.json",
+          "head_sha256": null,
+          "parent_sha256": "ec2ecf291e780049b35c48d34d4c743a4e6e9c7b2b748c869078d181b27a8dbd",
+          "schedule_sha256": "5803420e6220ca83cd7596fba94b0b8828c7cd6ea106afea76dd3d2ebe461a97",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.79587532224045,
+              "overall": 0.8260344306855935
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.79587532224045,
+              "overall": 0.8260344306855935
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20",
+              "wga": 0.8279821888914929,
+              "overall": 0.84586731098359
+            }
+          },
+          "selected": {
+            "development_wga": "tuned_dfr",
+            "development_overall": "tuned_dfr"
+          }
+        },
+        {
+          "seed": 0,
+          "pruning_pct": 40,
+          "private_arm_path": "jobs/seed0_40_gdro",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": "21c32047016edb989e0f1f9940f93c2231ec12a2370e2e44d8d61f6044f97327",
+          "head_file": "head_fitting.json",
+          "head_sha256": null,
+          "parent_sha256": "ec2ecf291e780049b35c48d34d4c743a4e6e9c7b2b748c869078d181b27a8dbd",
+          "schedule_sha256": "5803420e6220ca83cd7596fba94b0b8828c7cd6ea106afea76dd3d2ebe461a97",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.8047808764940239,
+              "overall": 0.8386187455954898
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.8047808764940239,
+              "overall": 0.8386187455954898
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20",
+              "wga": 0.814623857511132,
+              "overall": 0.8443571931944025
+            }
+          },
+          "selected": {
+            "development_wga": "tuned_dfr",
+            "development_overall": "tuned_dfr"
+          }
+        },
+        {
+          "seed": 1,
+          "pruning_pct": 0,
+          "private_arm_path": "jobs/seed1_00_gdro",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": "9135cafdf4232332365eea4ab36fcc12e59fbc1869d1300339a655c0aa322d47",
+          "head_file": "head_fitting.json",
+          "head_sha256": null,
+          "parent_sha256": "ac0836115f400ce3074a6c04224cc89a4ee62ea80f4c9cd77becdf0fd7668533",
+          "schedule_sha256": "dddaa8587015d501f53c92bf031fefcf8058def4a12fdd6732fb6c6e7a07d8bf",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.7935317553316147,
+              "overall": 0.8337863686700896
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.7935317553316147,
+              "overall": 0.8337863686700896
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20",
+              "wga": 0.786969767986876,
+              "overall": 0.8232155441457767
+            }
+          },
+          "selected": {
+            "development_wga": "native",
+            "development_overall": "native"
+          }
+        },
+        {
+          "seed": 1,
+          "pruning_pct": 40,
+          "private_arm_path": "jobs/seed1_40_gdro",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": "f97d6d924d4cf6569592df9d080e61d6a3637634cde8634d6e8182a2d1972735",
+          "head_file": "head_fitting.json",
+          "head_sha256": null,
+          "parent_sha256": "ac0836115f400ce3074a6c04224cc89a4ee62ea80f4c9cd77becdf0fd7668533",
+          "schedule_sha256": "dddaa8587015d501f53c92bf031fefcf8058def4a12fdd6732fb6c6e7a07d8bf",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.7937661120224982,
+              "overall": 0.8294573643410853
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.7937661120224982,
+              "overall": 0.8294573643410853
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20",
+              "wga": 0.8019685962034216,
+              "overall": 0.8334843451122521
+            }
+          },
+          "selected": {
+            "development_wga": "tuned_dfr",
+            "development_overall": "tuned_dfr"
+          }
+        },
+        {
+          "seed": 2,
+          "pruning_pct": 0,
+          "private_arm_path": "jobs/seed2_00_gdro",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": "ca18b827c3281af9cd4cb15dfa648f7160f7992a1a9211e353fff8e46de7462f",
+          "head_file": "head_fitting.json",
+          "head_sha256": null,
+          "parent_sha256": "467547928dca8a0b08f09d18445a854f0fb6818f9c1c69f2e58ed3481f87d609",
+          "schedule_sha256": "18f44dff431f830943db1339ed0d63d3f994983d385ae3184d31e284162a8fe6",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.6813186813186813,
+              "overall": 0.894895801872546
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.7972814623857511,
+              "overall": 0.8270411758783852
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20",
+              "wga": 0.7912087912087912,
+              "overall": 0.8714386388804993
+            }
+          },
+          "selected": {
+            "development_wga": "intercept_only",
+            "development_overall": "native"
+          }
+        },
+        {
+          "seed": 2,
+          "pruning_pct": 40,
+          "private_arm_path": "jobs/seed2_40_gdro",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": "7ec9bb950a1f3523205708a2227c28da1b9d342cb055c38a1e43645e000c97e8",
+          "head_file": "head_fitting.json",
+          "head_sha256": null,
+          "parent_sha256": "467547928dca8a0b08f09d18445a854f0fb6818f9c1c69f2e58ed3481f87d609",
+          "schedule_sha256": "18f44dff431f830943db1339ed0d63d3f994983d385ae3184d31e284162a8fe6",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.7802197802197802,
+              "overall": 0.8882512836001208
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.7802197802197802,
+              "overall": 0.8882512836001208
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20",
+              "wga": 0.8131868131868132,
+              "overall": 0.8739555018624786
+            }
+          },
+          "selected": {
+            "development_wga": "tuned_dfr",
+            "development_overall": "native"
+          }
+        }
+      ]
+    },
+    "waterbirds_mobilevitv3": {
+      "development_archive": "journal_study_09_repaired.zip",
+      "archive_sha256": "d7f48efb1d6addd646298c90880462b336bbed5f09a11f86a73faa4c9a4bef26",
+      "private_root": "journal_study_09_repaired_private",
+      "fitting_split_sha256": "ced6cf88a68e5825371056f00e28a32994ed67c5cd7c92f4f1e02e6ee7d92d4c",
+      "checkpoint_hash_source": "audited_archive",
+      "head_hash_source": "audited_archive",
+      "arms": [
+        {
+          "seed": 3,
+          "pruning_pct": 0,
+          "private_arm_path": "jobs/epochs30/seed3_00_gdro",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": "921368004542d7d87b542aeee32293275f83459fd53c3964fc144980f8ca321d",
+          "head_file": "head_fitting.json",
+          "head_sha256": "aade1fffd80089ccfb510d952f0c16d7e5cb92f540f64403f3adfae69a857772",
+          "parent_sha256": "6f085616f55d4905b7ec6c34ff863c90cbee85a17e0ca089511318c3e6b0b895",
+          "schedule_sha256": "9b51ea5b6467fc4dce809ee9879ad4e939a735de9f5354be6526e54b7f811952",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.7878787878787878,
+              "overall": 0.9081803005008348
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.7939914163090128,
+              "overall": 0.8864774624373957
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20",
+              "wga": 0.8326180257510729,
+              "overall": 0.8948247078464107
+            }
+          },
+          "selected": {
+            "development_wga": "tuned_dfr",
+            "development_overall": "native"
+          }
+        },
+        {
+          "seed": 3,
+          "pruning_pct": 40,
+          "private_arm_path": "jobs/epochs30/seed3_40_gdro",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": "e5eb7adb072c95fbb9c839c8d19882bdd5424f8d54a4ec5d90226a79063484c6",
+          "head_file": "head_fitting.json",
+          "head_sha256": "f2a84dc07d2aefcb6abf98138992fb2c813d07f590e932517d4097566aad2f9f",
+          "parent_sha256": "6f085616f55d4905b7ec6c34ff863c90cbee85a17e0ca089511318c3e6b0b895",
+          "schedule_sha256": "9b51ea5b6467fc4dce809ee9879ad4e939a735de9f5354be6526e54b7f811952",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.5671641791044776,
+              "overall": 0.7796327212020033
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.6952789699570815,
+              "overall": 0.7328881469115192
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20",
+              "wga": 0.6866952789699571,
+              "overall": 0.7095158597662772
+            }
+          },
+          "selected": {
+            "development_wga": "intercept_only",
+            "development_overall": "native"
+          }
+        },
+        {
+          "seed": 4,
+          "pruning_pct": 0,
+          "private_arm_path": "jobs/epochs30/seed4_00_gdro",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": "50cb94bf17dfc17a365b4e65d8bec9f86bba7c585bb5d059f9fa2ed093f76154",
+          "head_file": "head_fitting.json",
+          "head_sha256": "41bd9338fbcea4959de4256fd5fd5f3b293b62b7abb4864c3f5a0f9be1a65a4b",
+          "parent_sha256": "5b4a0c95507bbbce8620688c1e9f9aeb3d6fbd0dc2fdd3e87083b2edda2905ac",
+          "schedule_sha256": "a7f4dd9ae6fd8f171c120b94ac7c16412d0a38e666718d6e6a746ac3eda37689",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.7727272727272727,
+              "overall": 0.9065108514190318
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.7939914163090128,
+              "overall": 0.8948247078464107
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20",
+              "wga": 0.8240343347639485,
+              "overall": 0.8998330550918197
+            }
+          },
+          "selected": {
+            "development_wga": "tuned_dfr",
+            "development_overall": "native"
+          }
+        },
+        {
+          "seed": 4,
+          "pruning_pct": 40,
+          "private_arm_path": "jobs/epochs30/seed4_40_gdro",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": "6da6e7c08ca1ed8ddf8d4d638e6b789b5125af6f12ff7432adf38c191776a22c",
+          "head_file": "head_fitting.json",
+          "head_sha256": "0377db9c27d9adc7d40124abb00d64ef80d2b4417cb2b709aaa26153cc1006e2",
+          "parent_sha256": "5b4a0c95507bbbce8620688c1e9f9aeb3d6fbd0dc2fdd3e87083b2edda2905ac",
+          "schedule_sha256": "a7f4dd9ae6fd8f171c120b94ac7c16412d0a38e666718d6e6a746ac3eda37689",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.7121212121212122,
+              "overall": 0.7729549248747913
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.630901287553648,
+              "overall": 0.7145242070116862
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20",
+              "wga": 0.6437768240343348,
+              "overall": 0.7028380634390651
+            }
+          },
+          "selected": {
+            "development_wga": "native",
+            "development_overall": "native"
+          }
+        },
+        {
+          "seed": 5,
+          "pruning_pct": 0,
+          "private_arm_path": "jobs/epochs30/seed5_00_gdro",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": "e8c9002a6e46fb7b3549138ca8c7bc82429d48cbf8d53a05903c6e1f2fa67859",
+          "head_file": "head_fitting.json",
+          "head_sha256": "e7d3058a75a110ffac882ebaa621c1a403d33b304e05bfa506ce1fb49e4419a2",
+          "parent_sha256": "3b23fdec3794ad4e64088ac1aca09099c8b90105fd5c2d00609a702ca96b1422",
+          "schedule_sha256": "16c020a347fe19b0a599b5f531fe13b8b3f31a8fd699c12fdd5f21ca270da836",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.7878787878787878,
+              "overall": 0.9098497495826378
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.8025751072961373,
+              "overall": 0.8931552587646077
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20",
+              "wga": 0.8583690987124464,
+              "overall": 0.9048414023372288
+            }
+          },
+          "selected": {
+            "development_wga": "tuned_dfr",
+            "development_overall": "native"
+          }
+        },
+        {
+          "seed": 5,
+          "pruning_pct": 40,
+          "private_arm_path": "jobs/epochs30/seed5_40_gdro",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": "0617bb15b456a716b9d789d493ac2aeda3b8b5d7eba6dab6ba73e3b6e644a125",
+          "head_file": "head_fitting.json",
+          "head_sha256": "58a602d72878b16e61c4341b0789d96b3f2d62e5fa91c1d550633353f57685c0",
+          "parent_sha256": "3b23fdec3794ad4e64088ac1aca09099c8b90105fd5c2d00609a702ca96b1422",
+          "schedule_sha256": "16c020a347fe19b0a599b5f531fe13b8b3f31a8fd699c12fdd5f21ca270da836",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.7121212121212122,
+              "overall": 0.7963272120200334
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.7124463519313304,
+              "overall": 0.7462437395659433
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20",
+              "wga": 0.7121212121212122,
+              "overall": 0.7462437395659433
+            }
+          },
+          "selected": {
+            "development_wga": "intercept_only",
+            "development_overall": "native"
+          }
+        },
+        {
+          "seed": 6,
+          "pruning_pct": 0,
+          "private_arm_path": "jobs/epochs30/seed6_00_gdro",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": "716bbd5e57022d4799ab6efb1a313724694ca15af86149844b8576781855225b",
+          "head_file": "head_fitting.json",
+          "head_sha256": "b95972bc7b046c3e4398c8591693c00432636eb24a3e8a8dffcec8f8e6bcdd49",
+          "parent_sha256": "f4a7c55305ae296691e646347d111bad9ce1fe5c35db9a6b217720b96075c4f5",
+          "schedule_sha256": "ab6171dfdcfdbb0b73ad195b5a43de982be057710968aa1f6a0c69b1a5e75fbc",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.803030303030303,
+              "overall": 0.9098497495826378
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.7854077253218884,
+              "overall": 0.8848080133555927
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20",
+              "wga": 0.8484848484848485,
+              "overall": 0.9048414023372288
+            }
+          },
+          "selected": {
+            "development_wga": "tuned_dfr",
+            "development_overall": "native"
+          }
+        },
+        {
+          "seed": 6,
+          "pruning_pct": 40,
+          "private_arm_path": "jobs/epochs30/seed6_40_gdro",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": "25e15118ff3c76419377755938b77134aef74fa926a39b50e685a566aae1a2c6",
+          "head_file": "head_fitting.json",
+          "head_sha256": "efcd3b6b44dc21ad5a93746136e7d631c8bc752887a9100f92a71e09f7b7093b",
+          "parent_sha256": "f4a7c55305ae296691e646347d111bad9ce1fe5c35db9a6b217720b96075c4f5",
+          "schedule_sha256": "ab6171dfdcfdbb0b73ad195b5a43de982be057710968aa1f6a0c69b1a5e75fbc",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.6666666666666666,
+              "overall": 0.7879799666110183
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.6394849785407726,
+              "overall": 0.7061769616026711
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20",
+              "wga": 0.6609442060085837,
+              "overall": 0.7195325542570952
+            }
+          },
+          "selected": {
+            "development_wga": "native",
+            "development_overall": "native"
+          }
+        },
+        {
+          "seed": 7,
+          "pruning_pct": 0,
+          "private_arm_path": "jobs/epochs30/seed7_00_gdro",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": "f64dcf8556130464bdb1392745a99971df75bc2299ff11d1fbaa663d3443e525",
+          "head_file": "head_fitting.json",
+          "head_sha256": "9d3b651aa2e2b90a9b151d74f93550bcd7bf403d485fe483ef376c95164c0998",
+          "parent_sha256": "f9c71ab162f0df19e526f48a8a74ce8d5eafd51bb9893dc0c673e150ce78a497",
+          "schedule_sha256": "f145ae8b13be517f2477f5cfdad1cd984391019af266cb8f78751df11bd9c1ed",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.8181818181818182,
+              "overall": 0.9181969949916527
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.8025751072961373,
+              "overall": 0.8881469115191987
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20",
+              "wga": 0.8333333333333334,
+              "overall": 0.8964941569282137
+            }
+          },
+          "selected": {
+            "development_wga": "tuned_dfr",
+            "development_overall": "native"
+          }
+        },
+        {
+          "seed": 7,
+          "pruning_pct": 40,
+          "private_arm_path": "jobs/epochs30/seed7_40_gdro",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": "cd94723390cfbe956aeb8b79d827eb8cd64e3d069bd4484abe00cf631a89e6ae",
+          "head_file": "head_fitting.json",
+          "head_sha256": "a80a658afc8b7c010b9deb6558c5540a66d18adadf10392c1b09a7db9353607f",
+          "parent_sha256": "f9c71ab162f0df19e526f48a8a74ce8d5eafd51bb9893dc0c673e150ce78a497",
+          "schedule_sha256": "f145ae8b13be517f2477f5cfdad1cd984391019af266cb8f78751df11bd9c1ed",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.6212121212121212,
+              "overall": 0.7829716193656093
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.6952789699570815,
+              "overall": 0.7445742904841403
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20",
+              "wga": 0.6566523605150214,
+              "overall": 0.6928213689482471
+            }
+          },
+          "selected": {
+            "development_wga": "intercept_only",
+            "development_overall": "native"
+          }
+        }
+      ]
+    },
+    "spuco_resnet18": {
+      "development_archive": "journal_study_11_spuco.zip",
+      "archive_sha256": "85730482be44bafb458774e65b6386e5ac566c30d7773435a22487af43517d43",
+      "private_root": "journal_study_11_private",
+      "fitting_split_sha256": "6850a6650bede1d9bd1a1d3a8dc3171e9c537a700cf6549cf31131d05fcbf5a4",
+      "checkpoint_hash_source": "private_complete_marker_pending",
+      "head_hash_source": "audited_archive",
+      "arms": [
+        {
+          "seed": 3,
+          "pruning_pct": 0,
+          "private_arm_path": "jobs/seed3/prune0",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": null,
+          "head_file": "head_fitting.json",
+          "head_sha256": "c5ed2e406df093651fdc408b654e0ab0122ea4125dbd814dacc76654e64a0ad3",
+          "parent_sha256": "805af3feb0f887bb2ef1523e879b0d55e2db570a7aece5a1b788f3ef32a8ea20",
+          "schedule_sha256": "d0675c089e259be17fe9de5c96f72325935a661409f80e3df67a9e9a76de5700",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.7692307692307693,
+              "overall": 0.9134980988593157
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.7692307692307693,
+              "overall": 0.9134980988593157
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20_ovr",
+              "wga": 0.6923076923076923,
+              "overall": 0.8393536121673004
+            }
+          },
+          "selected": {
+            "development_wga": "native",
+            "development_overall": "native"
+          }
+        },
+        {
+          "seed": 3,
+          "pruning_pct": 40,
+          "private_arm_path": "jobs/seed3/prune40",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": null,
+          "head_file": "head_fitting.json",
+          "head_sha256": "cb013f8dfc0d5843cff390997a836498d58264d292e0189e049f6f7201d74b3d",
+          "parent_sha256": "805af3feb0f887bb2ef1523e879b0d55e2db570a7aece5a1b788f3ef32a8ea20",
+          "schedule_sha256": "d0675c089e259be17fe9de5c96f72325935a661409f80e3df67a9e9a76de5700",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.5384615384615384,
+              "overall": 0.7138783269961977
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.5384615384615384,
+              "overall": 0.7129277566539924
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20_ovr",
+              "wga": 0.4615384615384615,
+              "overall": 0.688212927756654
+            }
+          },
+          "selected": {
+            "development_wga": "native",
+            "development_overall": "native"
+          }
+        },
+        {
+          "seed": 4,
+          "pruning_pct": 0,
+          "private_arm_path": "jobs/seed4/prune0",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": null,
+          "head_file": "head_fitting.json",
+          "head_sha256": "21277eebb15680d0c813d77421b58b53e3f34aa34a9988887a2d5a8292d62548",
+          "parent_sha256": "5065fb69e2b83ef33287a08df53b688dae8bbb00dd5b894405b48e0528eb083a",
+          "schedule_sha256": "3dd20256c7a39bb89cf8caf722cc1c10e00469afbda211aa9165650c083d68e1",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.6923076923076923,
+              "overall": 0.9096958174904944
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.6923076923076923,
+              "overall": 0.9096958174904944
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20_ovr",
+              "wga": 0.764,
+              "overall": 0.8365019011406845
+            }
+          },
+          "selected": {
+            "development_wga": "tuned_dfr",
+            "development_overall": "native"
+          }
+        },
+        {
+          "seed": 4,
+          "pruning_pct": 40,
+          "private_arm_path": "jobs/seed4/prune40",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": null,
+          "head_file": "head_fitting.json",
+          "head_sha256": "cb32624e80a1e9034d878f4044a91a7974e674757f31ffd118ca22a1921fed5f",
+          "parent_sha256": "5065fb69e2b83ef33287a08df53b688dae8bbb00dd5b894405b48e0528eb083a",
+          "schedule_sha256": "3dd20256c7a39bb89cf8caf722cc1c10e00469afbda211aa9165650c083d68e1",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.5384615384615384,
+              "overall": 0.6986692015209125
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.6153846153846154,
+              "overall": 0.6958174904942965
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20_ovr",
+              "wga": 0.4615384615384615,
+              "overall": 0.6245247148288974
+            }
+          },
+          "selected": {
+            "development_wga": "intercept_only",
+            "development_overall": "native"
+          }
+        },
+        {
+          "seed": 5,
+          "pruning_pct": 0,
+          "private_arm_path": "jobs/seed5/prune0",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": null,
+          "head_file": "head_fitting.json",
+          "head_sha256": "7dac0ea845f7b0afc3eabda921ae09eb4f0fd99112acc320dd431b684a5acb14",
+          "parent_sha256": "e98627c2a29988048022c52d8657b4b9d8affebde89df24609addc37edb2a7e5",
+          "schedule_sha256": "a003f6258d122cfca3e85abf6702bc6dbdb8e0a64baf2306fc241129d9db820e",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.6153846153846154,
+              "overall": 0.9115969581749048
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.6153846153846154,
+              "overall": 0.9077946768060836
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20_ovr",
+              "wga": 0.7692307692307693,
+              "overall": 0.8384030418250951
+            }
+          },
+          "selected": {
+            "development_wga": "tuned_dfr",
+            "development_overall": "native"
+          }
+        },
+        {
+          "seed": 5,
+          "pruning_pct": 40,
+          "private_arm_path": "jobs/seed5/prune40",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": null,
+          "head_file": "head_fitting.json",
+          "head_sha256": "8357c714213d345cdd351105fec13a7e45e7f59b7e2f8544f17de790c91c3227",
+          "parent_sha256": "e98627c2a29988048022c52d8657b4b9d8affebde89df24609addc37edb2a7e5",
+          "schedule_sha256": "a003f6258d122cfca3e85abf6702bc6dbdb8e0a64baf2306fc241129d9db820e",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.6153846153846154,
+              "overall": 0.7043726235741445
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.6153846153846154,
+              "overall": 0.7034220532319392
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20_ovr",
+              "wga": 0.5384615384615384,
+              "overall": 0.6701520912547528
+            }
+          },
+          "selected": {
+            "development_wga": "native",
+            "development_overall": "native"
+          }
+        },
+        {
+          "seed": 6,
+          "pruning_pct": 0,
+          "private_arm_path": "jobs/seed6/prune0",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": null,
+          "head_file": "head_fitting.json",
+          "head_sha256": "a013c73001bb3dfafe686dec86468c6f479e593b40dd50c6c8cca5f2da2ececf",
+          "parent_sha256": "d6fde66c79f30aca030e9b631a5065363ce694d84ccee5843b3bb00bc93b7e50",
+          "schedule_sha256": "da34bba7fd9d9943a404bce4f6772248a6869e383cdf1c4efaa77376bd39240c",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.7692307692307693,
+              "overall": 0.9049429657794676
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.7692307692307693,
+              "overall": 0.9068441064638784
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20_ovr",
+              "wga": 0.7692307692307693,
+              "overall": 0.8488593155893536
+            }
+          },
+          "selected": {
+            "development_wga": "native",
+            "development_overall": "intercept_only"
+          }
+        },
+        {
+          "seed": 6,
+          "pruning_pct": 40,
+          "private_arm_path": "jobs/seed6/prune40",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": null,
+          "head_file": "head_fitting.json",
+          "head_sha256": "1f0fe1e101706a56fefd95332e2041aed75cfb0a00efe093ac1490dd37208d82",
+          "parent_sha256": "d6fde66c79f30aca030e9b631a5065363ce694d84ccee5843b3bb00bc93b7e50",
+          "schedule_sha256": "da34bba7fd9d9943a404bce4f6772248a6869e383cdf1c4efaa77376bd39240c",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.6153846153846154,
+              "overall": 0.6872623574144486
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.6153846153846154,
+              "overall": 0.6996197718631179
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20_ovr",
+              "wga": 0.4615384615384615,
+              "overall": 0.6302281368821293
+            }
+          },
+          "selected": {
+            "development_wga": "native",
+            "development_overall": "intercept_only"
+          }
+        },
+        {
+          "seed": 7,
+          "pruning_pct": 0,
+          "private_arm_path": "jobs/seed7/prune0",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": null,
+          "head_file": "head_fitting.json",
+          "head_sha256": "3c8ceb46ccb1bd77af52471599037607a9c44251644a5dc6655e3f92a2881283",
+          "parent_sha256": "e32314be4736594b1743b83f918e85e7238477a0b0d4470b8d9f9481dd76fc7f",
+          "schedule_sha256": "b5c39542922820d4825d5e14d45b1ce9da303fee69d16d78b090c5c70971a225",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.7692307692307693,
+              "overall": 0.9192015209125476
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.6153846153846154,
+              "overall": 0.9049429657794676
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20_ovr",
+              "wga": 0.736,
+              "overall": 0.8193916349809885
+            }
+          },
+          "selected": {
+            "development_wga": "native",
+            "development_overall": "native"
+          }
+        },
+        {
+          "seed": 7,
+          "pruning_pct": 40,
+          "private_arm_path": "jobs/seed7/prune40",
+          "checkpoint_file": "recovered.pt",
+          "checkpoint_sha256": null,
+          "head_file": "head_fitting.json",
+          "head_sha256": "63b87938fa7af3c93a449126c318bd48b1833b2311534a841476415d21aedb15",
+          "parent_sha256": "e32314be4736594b1743b83f918e85e7238477a0b0d4470b8d9f9481dd76fc7f",
+          "schedule_sha256": "b5c39542922820d4825d5e14d45b1ce9da303fee69d16d78b090c5c70971a225",
+          "candidates": {
+            "native": {
+              "archived_head": "native",
+              "wga": 0.6153846153846154,
+              "overall": 0.7157794676806084
+            },
+            "intercept_only": {
+              "archived_head": "intercept_only",
+              "wga": 0.6153846153846154,
+              "overall": 0.717680608365019
+            },
+            "tuned_dfr": {
+              "archived_head": "dfr_l1_20_ovr",
+              "wga": 0.4615384615384615,
+              "overall": 0.6425855513307985
+            }
+          },
+          "selected": {
+            "development_wga": "native",
+            "development_overall": "intercept_only"
+          }
+        }
+      ]
+    }
+  }
+}

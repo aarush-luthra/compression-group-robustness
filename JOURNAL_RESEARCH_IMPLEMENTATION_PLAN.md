@@ -412,7 +412,9 @@ The repaired Study 09 passed all parent and recovery checks across five seeds. T
 
 The 60-epoch sensitivity check completed all five matched seeds. The longer schedule gave lower mean WGA across the four head-by-pruning cells. The change in the pruning/refit interaction was +1.42 pp (95% paired interval −13.40 to +12.58 pp). Keep the planned 30-epoch comparison as primary and retain the 60-epoch result in sensitivity analyses. Advance to the planned SpuCo Animals replication. [Verified duration results](JOURNAL_IMPROVEMENTS_REVIEW.md#mobilevitv3-parent-training-duration-sensitivity)
 
-Run [repository Study 11 on Kaggle](notebooks/journal_11_spuco_animals_kaggle.ipynb). It uses the original UCLA v1 archives and the official 42,000 training and 2,100 validation rows. Split validation by group into 1,048 fitting rows and 1,052 reporting rows. Reserve the official test split. Train five pretrained ResNet-18 parents with final-epoch checkpoints, using 30 rounds of 4,795 group-balanced draws and weight decay 0.0001. Compare dense and 40% L1-pruned recovery with five identical rounds of draws per pair. Carry forward the retained head, tuned 20-draw one-vs-rest L1 DFR for the four classes, and a multiclass intercept-only refit. Report the pruning/refit interaction, seed-and-example uncertainty, and realized parameters and counted MACs. The draw budget and multiclass head variant should be stated when comparing to the binary benchmarks. [Official SpuCo project](https://github.com/BigML-CS-UCLA/SpuCo)
+[Repository Study 11](notebooks/journal_11_spuco_animals_kaggle.ipynb) used the original UCLA v1 archives and the official 42,000 training and 2,100 validation rows. It split validation by group into 1,048 fitting rows and 1,052 reporting rows and reserved the official test split. Five pretrained ResNet-18 parents used final-epoch checkpoints after 30 rounds of 4,795 group-balanced draws and weight decay 0.0001. Dense and 40% L1-pruned recovery used five identical rounds of draws per pair. The compared heads were retained, tuned 20-draw one-vs-rest L1 DFR, and multiclass intercept-only. State the draw budget and multiclass head variant when comparing to the binary benchmarks. [Official SpuCo project](https://github.com/BigML-CS-UCLA/SpuCo)
+
+All five SpuCo seeds completed. Tuned DFR changed validation WGA by +2.31 pp dense and −10.77 pp pruned. The paired pruning/refit interaction was −13.08 pp (95% interval −41.54 to +12.31 pp). The 13 scoring images in each minority group limit development precision. Freeze the held-out evaluation protocol and classifier policy before using the official tests. [Verified Study 11 results](JOURNAL_IMPROVEMENTS_REVIEW.md#spuco-animals-multiclass-replication)
 
 | Dataset/backbone | Conditions | Priority |
 |---|---|---|
@@ -591,14 +593,18 @@ journal_study_XX/
 
 ### 12.1 Protocol lock
 
-- [ ] Write `PROTOCOL_LOCK.md` before final test evaluation.
-- [ ] Specify main hypotheses, model list, seeds, split IDs, chosen pruning methods, fit/tuning policy, primary endpoints, statistical procedure and handling of failed runs.
+The [Study 12 preflight](AUDIT.md) passed for all 36 frozen models. The notebook replayed validation scores and checked feature extraction before writing its receipt. Run the same [Study 12 notebook](notebooks/journal_12_locked_heldout_evaluation_kaggle.ipynb) in test mode with the saved private Study 05, Study 06, repaired 30-epoch Study 09, and Study 11 outputs. Test mode must reproduce the preflight receipt before scoring the official test splits. The repaired run completed all 36 models and the final archive was verified. [Final run audit](AUDIT.md)
+
+- [x] Write [the held-out evaluation protocol](PROTOCOL_LOCK.md) before final test evaluation.
+- [x] Specify the primary endpoint, model list, seeds, splits, pruning methods, fitting policy, statistical procedure, and failure rules. The [model and policy manifest](configs/journal/locked_test_arms.json) records the 36 development-selected arms.
 - [ ] Commit or hash configs and analysis code.
-- [ ] Freeze head selection rules using development data.
+- [x] Freeze head selection rules and per-model choices using development data.
 - [ ] Evaluate all specified final runs once; document any bug-related rerun and its scope.
 - [ ] Produce primary tables with per-seed results and group sample counts.
 
 ### 12.2 Deployment comparison
+
+[Study 13](notebooks/journal_13_deployment_kaggle.ipynb) implements this comparison on Waterbirds with the five frozen Study 12 seeds. Compare both archived heads on each dense and pruned ResNet-18 in FP32 and static convolution INT8, and on dense FP32 MobileViTv3-XS. INT8 convolutions use one shared train-only calibration set of 192 images (48 per group). The head runs inside the artifact in the precision of the saved coefficients. Check FP32 parity against PyTorch validation logits and Study 12 test predictions. Time one thread on one CPU core with 50 warm-ups and 500 measured calls across three shuffled rounds. Report peak process RSS with a separate worker baseline. Use the stored per-seed paired results and group metrics when interpreting the mean Pareto frontier. The timed input starts at the normalized 224x224 tensor and the measured CPU is the Kaggle host.
 
 Matched conditions only, where export is feasible:
 
@@ -621,8 +627,9 @@ Matched conditions only, where export is feasible:
 - [ ] Include dense INT8 as strong practical baseline, given historical near-preservation of WGA and substantial speedup.
 - [ ] Report full end-to-end model metrics separately from backbone-only measurements.
 
-Result: TBD
-Decision: TBD
+Result: Study 13 completed and verified all 50 artifacts. Report group accuracy, one-thread Kaggle CPU latency, and full artifact size. The RSS measurements were identical across all workers and do not support a memory comparison. [Verified deployment results](AUDIT.md#study-13-deployment-results)
+
+Decision: Use the frozen deployment results in the manuscript and limit hardware claims to the measured Kaggle CPU and preprocessing boundary.
 
 ## 13. Figures, tables and manuscript plan
 

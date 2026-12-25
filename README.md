@@ -111,9 +111,14 @@ The 60-epoch duration check is complete. To reproduce, use the same Study 09
 notebook in `duration` mode on Kaggle T4 with Internet. It embeds the 30-epoch
 reference. [Verified duration results](JOURNAL_IMPROVEMENTS_REVIEW.md#mobilevitv3-parent-training-duration-sensitivity)
 
-Run the [Study 11 SpuCo Animals notebook](notebooks/journal_11_spuco_animals_kaggle.ipynb)
-next on Kaggle T4 with Internet. It fetches the official bird and dog archives
-unless both are already attached. Return `journal_study_11_spuco.zip`.
+The [Study 11 SpuCo Animals notebook](notebooks/journal_11_spuco_animals_kaggle.ipynb)
+completed all five matched seeds. It uses the official bird and dog archives,
+with the official test split reserved. [Verified Study 11 results](JOURNAL_IMPROVEMENTS_REVIEW.md#spuco-animals-multiclass-replication)
+
+The [Study 12 held-out evaluation](AUDIT.md) completed for all 36 frozen models.
+To reproduce it, use the [Study 12 notebook](notebooks/journal_12_locked_heldout_evaluation_kaggle.ipynb)
+in receipt-gated test mode with the private Study 05, Study 06, repaired 30-epoch
+Study 09, and Study 11 outputs attached.
 
 For Study 01 reproduction, use the original notebook.
 Import it on Kaggle and enable the GPU accelerator and Internet. It can download

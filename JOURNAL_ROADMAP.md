@@ -98,7 +98,11 @@ The matched CelebA comparison is complete. The original Study 09 verified Mobile
 
 **Training-duration check complete.** All five 60-epoch seeds passed. The longer schedule gave lower average worst-group accuracy under the matched comparison. The effect on the pruning/refit interaction remains uncertain. The next planned replication is SpuCo Animals. [Verified duration results](JOURNAL_IMPROVEMENTS_REVIEW.md#mobilevitv3-parent-training-duration-sensitivity)
 
-**Next run.** Use [Study 11 on Kaggle GPU](notebooks/journal_11_spuco_animals_kaggle.ipynb) for SpuCo Animals. It verifies the official data, compares matched dense and pruned ResNet-18 through five training seeds, and reserves the official test set. Return `journal_study_11_spuco.zip` or the partial/diagnostic archive.
+**SpuCo replication complete.** Study 11 verified all five dense/pruned pairs. The pruning/refit interaction was −13.08 pp, with a 95% seed-and-image interval of −41.54 to +12.31 pp. Prepare the locked test protocol and classifier policy before scoring the official test splits. [Verified Study 11 results](JOURNAL_IMPROVEMENTS_REVIEW.md#spuco-animals-multiclass-replication)
+
+**Held-out evaluation complete.** The repaired Study 12 notebook scored all 36 frozen models and reproduced all 24 result files from the first attempt. The primary Waterbirds interaction was +0.99 pp, with uncertainty in both directions. Use the locked results for the manuscript and benchmark deployment separately. [Final run audit](AUDIT.md) The [held-out protocol](PROTOCOL_LOCK.md) and [model and policy manifest](configs/journal/locked_test_arms.json) specify the 36 recovered models and their development-based classifier choices. Test mode requires the verified preflight receipt checksum.
+
+**Deployment benchmark complete.** Study 13 verified 50 frozen ONNX artifacts across five seeds. Compare worst-group accuracy, measured CPU latency, and artifact size in the manuscript. The run did not produce usable model memory measurements. [Study 13 audit](AUDIT.md#study-13-deployment-results)
 
 ## Phase 4 — Evaluate recovery choices and finish the paper
 
@@ -112,7 +116,7 @@ The matched CelebA comparison is complete. The original Study 09 verified Mobile
 
 - [ ] Matched dense and pruned controls establish the interaction or define where it is absent.
 - [ ] DFR and competing classifier baselines are tuned independently of scoring and test data.
-- [ ] The main finding is tested on Waterbirds, CelebA, and SpuCo Animals, with at least two backbone families represented.
+- [x] The development comparison covers Waterbirds, CelebA, and SpuCo Animals, with two backbone families represented.
 - [ ] Discriminating diagnostics support the proposed explanation and show which groups gain or lose.
 - [ ] Independent training seeds, paired uncertainty, and the frozen test protocol are documented.
 - [ ] The paper identifies when retaining, replacing, or adapting the classifier is useful and reports the deployment trade-offs.
