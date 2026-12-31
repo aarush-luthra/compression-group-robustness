@@ -1,6 +1,18 @@
-# Compression vs. group robustness (Waterbirds, ResNet-18)
+# Model compression and group robustness
 
-Phase 1: baseline pipeline (data, eval harness, ERM ResNet-18).
+This project studies how model compression affects worst-group accuracy, the
+lowest accuracy across groups of images. The original Waterbirds experiments
+used ResNet-18 to compare weight pruning, channel pruning, and INT8 quantization.
+The paper-stage follow-up extended the evaluation to CelebA and SpuCo Animals,
+with additional Waterbirds experiments on ResNet-50 and MobileViTv3-XS. It
+compared dense and channel-pruned models under equal recovery budgets and
+measured how classifier refitting and parent weight decay changed the gap.
+
+## Project presentation
+
+The 23-slide presentation covers the original experiments and the paper-stage
+follow-up. It ends before the EAAI experiments.
+[PDF](output/pdf/ANNDL_23_final.pdf) · [PowerPoint](output/pdf/ANNDL_23_final.pptx)
 
 ## Kaggle
 Open `notebooks/phase1_kaggle.ipynb`, set GPU, and either attach Waterbirds as an
